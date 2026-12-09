@@ -84,6 +84,7 @@ details.wk[open] summary b{color:var(--mars)}
 
 <main class="wrap">
 <section id="v-today" class="on">
+  <div id="nudge"></div>
   <div id="bib"></div>
   <div id="alerts"></div>
   <div class="wkbar"><button class="round" id="prev" aria-label="Previous week">‹</button><div class="t" id="wkT"></div><button class="round" id="next" aria-label="Next week">›</button></div>
@@ -210,6 +211,13 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <div class="box"><b id="whereData">Where your data lives</b><p class="hint" id="whereNote" style="font-size:15px;color:var(--ink)"></p>
     <div class="acts"><button class="btn pri" id="bkBtn">Download backup</button><label class="btn" style="display:inline-flex;align-items:center">Restore backup<input type="file" id="restoreIn" accept=".json,application/json" hidden></label></div>
     <p class="hint">A backup is one file with your plans, runs and charts. Use it to move everything between your phone and your PC, or to keep a safe copy.</p></div>
+  <h2 style="margin-top:28px">Reminders</h2>
+  <form class="f" id="remForm">
+    <label>Remind me at<input type="time" id="rTime" value="07:00"></label>
+    <label>Evening nudge<select id="rEve"><option value="">Off</option><option value="18:00">6 PM</option><option value="19:00">7 PM</option><option value="20:00">8 PM</option></select></label>
+    <button class="btn pri full" type="submit">Add my runs to Calendar</button>
+    <p class="hint full" style="margin:0" id="rHint">Every planned run goes into your phone's Calendar with an alert at this time, so you get a notification even when the app is closed. The evening nudge is a second alert: "Haven't run yet? 15 easy minutes still counts." When the plan changes, add them again (delete the old "Marathon Coach" events first).</p>
+  </form>
   <h2 style="margin-top:28px">Connected services</h2>
   <div class="list" id="svcList">
     <div class="svc"><div class="lg" style="background:#fc4c02">S</div><div class="m"><b>Strava</b><span id="svStrava">Not connected</span></div><button class="btn sm pri" id="svStravaBtn" type="button">Connect</button></div>
@@ -354,6 +362,8 @@ nav.tabs button svg{padding:2px 12px;width:48px;height:28px;border-radius:99px;t
 nav.tabs button.on svg{background:color-mix(in srgb,var(--mars) 14%,transparent)}
 .toast{border-radius:14px;box-shadow:0 6px 24px rgb(0 0 0/.25);bottom:calc(92px + env(safe-area-inset-bottom))}
 /* coach alerts, notes, run-day picker, history */
+.nudge{background:linear-gradient(135deg,var(--mars),var(--k-q));color:#fff;border-radius:18px;padding:14px 16px;margin-bottom:12px;font-size:15px;line-height:1.45;box-shadow:var(--shadow)}
+.nudge b{display:block;font-family:"Barlow Condensed",Barlow,sans-serif;font-size:22px;line-height:1.1;margin-bottom:2px}
 #alerts{display:grid;gap:8px;margin-top:12px}#alerts:empty{display:none}
 .alert{display:flex;gap:10px;background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;font-size:15px;line-height:1.45;border-left:4px solid var(--k-q)}
 .alert b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--k-q);margin-bottom:2px}
@@ -996,6 +1006,7 @@ function render(){
   $('bib').innerHTML=`<div class="bib"><div class="when">${isT?'TODAY':'NEXT UP'} · ${fd(nx.date,{weekday:'long',month:'short',day:'numeric'})}</div>
    <div class="dist num">${u.v(nx.miles).toFixed(1)}<small> ${UNIT}</small></div><div class="what cd">${esc(C.title(nx))}${nx.optional?' (optional)':''}</div>
    <div class="pace">${esc(C.pace(nx))}</div><p class="desc">${esc(C.desc(nx))}</p>${nx.adj.map(a=>`<div class="adj">Adjusted: ${esc(a)}</div>`).join('')}${actions(nx).replace('btn sm pri','btn pri grow').replace(/btn sm"/g,'btn"')}</div>`;
+  const ng=nudge();$('nudge').innerHTML=ng?`<div class="nudge"><b>${esc(ng[0])}</b>${esc(ng[1])}</div>`:'';
   $('alerts').innerHTML=C.alerts.slice(0,3).map(a=>`<div class="alert"><div><b>Coach</b>${esc(a)}</div></div>`).join('');
   renderNotes();
   const wi=clamp(C.wIdx(C.today)+off,0,C.n-1),wk=C.weeks[wi],[p,o,d]=C.totals(wk);
@@ -1006,6 +1017,22 @@ function render(){
   $('planList').innerHTML=C.weeks.map((wk,i)=>{const[p,o,d]=C.totals(wk);return `<details class="wk ${i===cw?'cur':''} ${wk.sun<C.today?'past':''}" ${i===cw?'open':''}><summary><div class="wkh"><b class="cd">Week ${wk.no}${i===cw?' <span class="chip c-today">This week</span>':''}</b><small>${esc(wk.phase)}</small></div><span><b class="num">${u.v(p).toFixed(0)}</b> ${UNIT}<br>${fd(wk.mon,{month:'short',day:'numeric'})}</span>${pbar(d,p)}</summary><div class="list">${wk.wos.length?wk.wos.map(rowHTML).join(''):emptyWk()}</div></details>`}).join('');
   renderRuns();renderProg();renderSettings()}
 
+/* daily motivation: today's run, a gentle restart after missed runs, streaks */
+function nudge(){const t=C.today,all=C.all(),pep=PEP[t%PEP.length],nm=w=>`${C.title(w).toLowerCase()} (${u.d(w.miles)})`;
+  if(t<C.begin)return['Almost time',`Your plan starts ${fd(C.begin,{weekday:'long',month:'short',day:'numeric'})}. Get your shoes and a route ready.`];
+  if(t>C.race)return null;
+  const todayW=all.filter(w=>w.date===t&&w.status==='today'),doneToday=all.some(w=>w.date===t&&w.log);
+  const past=all.filter(w=>w.date<t&&!w.optional&&w.kind!=='race');let streak=0;for(let i=past.length-1;i>=0&&['done','partial'].includes(past[i].status);i--)streak++;
+  const miss=[];for(let i=past.length-1;i>=0&&past[i].status==='missed';i--)miss.push(past[i]);
+  const ranSince=miss.length&&st.logs.some(l=>l.type!=='cross'&&dnum(l.date)>miss[0].date);
+  if(doneToday)return['Done for today ✓',streak>=2?`That's ${streak+1} planned runs in a row. Recover well: water, food, sleep.`:'Nice work. Recover well: water, food, sleep.'];
+  const tw=todayW.find(w=>!w.optional)||todayW[0];
+  if(miss.length&&!ranSince){const m=miss[0];
+    if(miss.length===1)return['Back on track',`${fd(m.date,{weekday:'long'})}'s ${nm(m)} slipped by - totally fine. One missed run changes nothing; the next one is what counts.${tw?` Today: ${nm(tw)}. Even a shorter version is a win.`:''}`];
+    return['Restart small',`${miss.length} runs missed in a row. No guilt - life happens, and the plan has already adjusted. ${tw?`Today just aim for ${nm(tw)}, or even 20 easy minutes.`:'On your next run day, just aim for 20 easy minutes.'} Getting out the door is the whole win.`]}
+  if(tw)return[tw.kind==='race'?'Race day!':'Today’s run',tw.kind==='race'?'You did the training. Start easy, fuel early, enjoy every mile.':`${C.title(tw)}, ${u.d(tw.miles)}${tw.optional?' (optional)':''}.${streak>=3?` You're on a ${streak}-run streak - keep it going!`:''} ${pep}`];
+  if(streak>=3)return[`${streak} in a row 🔥`,`You've done every planned run lately. Rest day today - ${pep.toLowerCase()}`];
+  return null}
 const TAGLBL={injury:'pain / injury',ill:'sick',tired:'tired / sore',sleep:'poor sleep',stress:'busy / stress',heat:'heat',coldwx:'cold / wet',fuel:'fuelling',toohard:'too hard',tooeasy:'too easy',good:'feeling good'};
 function renderNotes(){const ns=st.notes.slice(-6).reverse();
   $('noteList').innerHTML=ns.map(x=>{const r=readNote(x.text);const tags=r.tags.map(t=>`<span class="tg ${t}">${t==='injury'&&r.part?esc(r.part):TAGLBL[t]}</span>`).join('')||(x.text?'<span class="tg">noted</span>':'');
@@ -1137,6 +1164,7 @@ function renderSettings(){const plans=plansAll();
   if(!document.activeElement||!$('prefForm').contains(document.activeElement)){$('sUnit').value=UNIT;$('sMax').value=st.prefs.hr_max||'';$('sRest').value=st.prefs.hr_rest||''}
   const hmax=Math.max(0,...st.logs.map(l=>l.hr_max||0));$('hrHint').textContent='Heart-rate zones and training load use these.'+(hmax>(+st.prefs.hr_max||185)?` Your highest recorded HR is ${hmax} - consider using it as max.`:' Not sure of your max? Use the highest reading from a hard race finish.');
   $('whereNote').textContent=col?'Synced to your Claude account, so it is the same on every device where you open this page in Claude. Download a backup now and then anyway.':'Saved in this browser on this device only. Download a backup regularly (weekly is good) and restore it on any other device to carry everything over.';
+  if(!$('remForm').contains(document.activeElement)){$('rTime').value=st.prefs.remind_time||'07:00';$('rEve').value=st.prefs.remind_evening||''}
   $('syncInfo').textContent=$('syncInfo').textContent||(st.prefs.strava_at?`Last synced ${new Date(st.prefs.strava_at).toLocaleString()}`:'Not synced yet.');renderSvc()}
 function fillPlanForm(id){const plans=plansAll(),p=id?plans[id]:{name:'',distance:'half',race_date:'',start_date:'',goal_time:'2:00:00',current_long:'',busy_until:'',days:DEFDAYS};editing=id;
   $('planForm').hidden=false;$('pfH').textContent=id?'Edit plan':'New plan';$('pDel').hidden=!id||Object.keys(plans).length<2;
@@ -1228,6 +1256,33 @@ $('shForm').addEventListener('submit',async e=>{e.preventDefault();
     await put('log-'+rec.id,rec);$('sheet').close();
     const x=w?miles-w.miles:0;toast(!w?'Run updated':x>=.25?`Saved ${u.d(miles)} - ${u.d(x)} more than planned. Nice!`:x<=-(.1*w.miles+.05)?`Saved ${u.d(miles)} - ${u.d(-x)} short. The plan adjusts if it keeps happening.`:`Saved ${u.d(miles)} - done as planned!`)}
   catch(err){toast("Couldn't save: "+err.message)}});
+/* ---- reminders: every planned run as a Calendar event with alerts (native notifications, no server needed) ---- */
+const PEP=['Consistency beats intensity. Show up today.','The hardest step is out the door - after that it is just running.','Every run is a deposit for race day.',
+  'You never regret a run you finished.','Easy days build the engine. Keep it relaxed.','Future you on the start line says thanks.','Small steps, big finish.','Rain or shine, the plan works if you do.'];
+function buildICS(){const P=C.P,[th,tm]=(st.prefs.remind_time||'07:00').split(':').map(Number),eve=st.prefs.remind_evening||'';
+  const pad=n=>String(n).padStart(2,'0'),stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',escI=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+  const fold=l=>{const o=[];while(l.length>73){o.push(l.slice(0,73));l=' '+l.slice(73)}o.push(l);return o.join('\r\n')};
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Marathon Coach//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:'+escI('Marathon Coach - '+P.name)];let n=0;
+  for(const w of C.all()){if(w.date<C.today||['done','partial','skipped'].includes(w.status))continue;n++;
+    const zk=C.zoneOf(w),pace=zk?C.Z[zk][1]:C.Z.E[1],mins=w.kind==='race'?R(C.Z.goal/60)+30:Math.max(20,R(w.miles*pace/60/5)*5+10);
+    const sMin=th*60+tm,eMin=sMin+mins,day=iso(w.date).replace(/-/g,''),dt=m=>`${day}T${pad(Math.floor(m/60)%24)}${pad(m%60)}00`;
+    const title=w.kind==='race'?`RACE DAY: ${P.name}`:`${w.optional?'(Optional) ':''}${C.title(w)} - ${u.d(w.miles)}`;
+    L.push('BEGIN:VEVENT',`UID:${iso(w.date)}-${w.slot}-${P.id}@marathon-coach`,'DTSTAMP:'+stamp,'DTSTART:'+dt(sMin),'DTEND:'+(eMin<1440?dt(eMin):`${day}T235900`),
+      fold('SUMMARY:'+escI('🏃 '+title)),fold('DESCRIPTION:'+escI(`${C.desc(w)}\n\n${w.kind==='race'?'You did the work. Trust it and enjoy every mile!':PEP[n%PEP.length]}\n\nLog it: ${location.origin}${location.pathname}`)),'URL:'+location.origin+location.pathname,
+      'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:PT0M',fold('DESCRIPTION:'+escI(`Today: ${title}. ${PEP[(n+3)%PEP.length]}`)),'END:VALARM');
+    if(w.kind==='race')L.push('BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT12H',fold('DESCRIPTION:'+escI('Race tomorrow! Lay out your kit, eat carbs, sleep early.')),'END:VALARM');
+    if(eve&&w.kind!=='race'){const[eh,em]=eve.split(':').map(Number),off=eh*60+em-sMin;if(off>0)L.push('BEGIN:VALARM','ACTION:DISPLAY',`TRIGGER:PT${off}M`,fold('DESCRIPTION:'+escI(`Haven't done today's ${C.title(w).toLowerCase()} yet? Even 15 easy minutes keeps the habit alive. Already done? Log it in the app.`)),'END:VALARM')}
+    L.push('END:VEVENT')}
+  L.push('END:VCALENDAR');return{ics:L.join('\r\n')+'\r\n',n}}
+$('remForm').addEventListener('submit',async e=>{e.preventDefault();
+  await put('prefs',Object.assign({},st.prefs,{remind_time:$('rTime').value||'07:00',remind_evening:$('rEve').value||null}),true);
+  const{ics,n}=buildICS();if(!n){toast('No upcoming runs to add');return}
+  const name=`marathon-coach-runs-${iso(localToday())}.ics`,blob=new Blob([ics],{type:'text/calendar;charset=utf-8'});
+  if(window.claude){let dl=null;try{dl=await window.claude.use('downloads')}catch(e){}if(dl){try{await dl.save({filename:name,data:blob});toast(`${n} runs saved - open the file to add them to Calendar`);return}catch(err){if(err&&err.code==='cancelled')return}}}
+  const url=URL.createObjectURL(blob),ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(ios){location.href=url;toast(`Tap "Add All" to put ${n} runs in your Calendar`)}
+  else{const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();toast(`${n} runs downloaded - open the file to add them to your calendar`)}
+  setTimeout(()=>URL.revokeObjectURL(url),60000)});
 $('noteForm').addEventListener('submit',async e=>{e.preventDefault();const text=$('nText').value.trim(),rv=$('nRhr').value.trim(),rhr=rv?+rv:null;
   if(!text&&!rhr){toast('Write a note or a resting HR');return}if(rhr!=null&&!(rhr>=25&&rhr<=130)){toast('Resting HR should be a number like 55');return}
   const id=newId(),r=readNote(text);await put('note-'+id,{id,date:iso(localToday()),text,rhr});$('nText').value='';$('nRhr').value='';
