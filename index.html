@@ -226,7 +226,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <h2 style="margin-top:28px">Connected services</h2>
   <div class="list" id="svcList">
     <div class="svc"><div class="lg" style="background:#fc4c02">S</div><div class="m"><b>Strava</b><span id="svStrava">Not connected</span></div><button class="btn sm pri" id="svStravaBtn" type="button">Connect</button></div>
-    <div class="svc"><div class="lg" style="background:#007cc3">G</div><div class="m"><b>Garmin Connect</b><span id="svGarmin">Syncs through Strava, or import files</span></div><button class="btn sm" id="svGarminBtn" type="button">How</button></div>
+    <div class="svc"><div class="lg" style="background:#007cc3">G</div><div class="m"><b>Garmin Connect</b><span id="svGarmin">Not connected</span></div><button class="btn sm pri" id="svGarminBtn" type="button">Connect</button></div>
   </div>
   <div class="acts"><button class="btn" id="syncBtn" type="button">Sync now</button></div>
   <div class="hint" id="syncInfo" style="margin-top:8px"></div>
@@ -241,11 +241,19 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
       <button class="btn pri full" type="submit">Connect to Strava</button>
       <p class="hint full" style="margin:0">Your Strava keys and login stay in this browser on this device only - they are never put in backups or sent anywhere except Strava.</p>
     </form></details>
-  <details class="how" id="garminHow"><summary>Get Garmin runs in automatically</summary><ol>
-    <li>Garmin does not let websites connect directly, so the easy route is <b>Garmin → Strava → here</b>.</li>
-    <li>In the <b>Garmin Connect</b> app: <b>More (☰) → Settings → Connected Apps</b> (older versions: Partner apps) → <b>Strava</b> → Connect. Every watch activity then goes to Strava within a minute.</li>
-    <li>With a Strava subscription, connect Strava above and those runs arrive here on their own.</li>
-    <li>Free: use <b>Runs → Import / log</b> with Garmin .FIT/.ZIP files or your Strava archive .ZIP, or log runs by hand.</li></ol></details>
+  <details class="how" id="garminHow"><summary>Connect Garmin (free, about 10 minutes once)</summary>
+    <p class="hint" style="margin:0 0 6px">Garmin doesn't let web pages call it directly, so you set up a tiny free "relay" on Cloudflare that holds your Garmin key and fetches your activities for this app. Easiest on a computer.</p><ol>
+    <li><b>Garmin key:</b> sign in at connect.garmin.com, then open <b style="overflow-wrap:anywhere">connect.garmin.com/app/settings/personalApiToken</b> → <b>Create Key</b> → accept the terms → choose <b>1 year</b> → Create. Copy the key now; Garmin shows it only once.</li>
+    <li><b>Relay:</b> make a free account at <b>dash.cloudflare.com</b> → <b>Workers &amp; Pages → Create → Start with Hello World</b> → Deploy → <b>Edit code</b>. Replace everything with the code from <a href="https://github.com/sharakcode/sharakcode.github.io/blob/main/garmin-relay/worker.js" target="_blank" rel="noopener">garmin-relay/worker.js</a> and Deploy.</li>
+    <li>In the worker's <b>Settings → Variables and Secrets</b>, add two <b>Secrets</b>: <b>GARMIN_API_KEY</b> = your Garmin key, and <b>RELAY_PASSWORD</b> = a password you make up.</li>
+    <li>Copy the worker's address (ends in <b>.workers.dev</b>) and enter it with your password below.</li></ol>
+    <form class="f" id="garminForm" style="box-shadow:none;padding:0 0 12px">
+      <label class="full">Relay address<input id="gUrl" type="text" inputmode="url" placeholder="https://garmin-relay.yourname.workers.dev" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+      <label class="full">Relay password<input id="gPw" type="password" autocomplete="off"></label>
+      <button class="btn pri full" type="submit">Connect Garmin</button>
+      <p class="hint full" style="margin:0">The address and password stay in this browser on this device only; they are not put in backups. New Garmin activities come in, with heart rate, pace and elevation charts, whenever you open the app. Garmin keys expire (you chose when); Garmin emails you a week before.</p>
+    </form>
+    <p class="hint" style="margin:6px 0 0">Prefer no setup? In the Garmin Connect app turn on <b>Connected Apps → Strava</b>, or use <b>Runs → Import / log</b> with Garmin files.</p></details>
   <h2 style="margin-top:28px">You</h2>
   <form class="f" id="prefForm">
     <label>Units<select id="sUnit"><option value="mi">miles</option><option value="km">km</option></select></label>
@@ -799,12 +807,55 @@ async function stravaDirect(auto,say){syncing=true;$('syncBtn').disabled=true;sa
 function renderSvc(){const s=sv(),on=svOn();
   $('svStrava').innerHTML=on?`<span class="dot on"></span>Connected${s.athlete?' as '+esc(s.athlete):''}${st.prefs.strava_at?' · synced '+esc(new Date(st.prefs.strava_at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):''}`:(window.claude?'<span class="dot"></span>Use the Claude Strava connector, or connect directly':'<span class="dot"></span>Not connected');
   $('svStravaBtn').textContent=on?'Disconnect':'Connect';$('svStravaBtn').className='btn sm'+(on?'':' pri');
-  $('svGarmin').innerHTML=on?'<span class="dot on"></span>Via Strava (turn on Garmin → Strava auto-sync) · or import files':'<span class="dot"></span>Via Strava, or import .FIT/.ZIP files';
+  const g=gm(),gon=gmOn();
+  $('svGarmin').innerHTML=gon?`<span class="dot on"></span>Connected${g.at?' · synced '+esc(new Date(g.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):''}`:'<span class="dot"></span>Not connected';
+  $('svGarminBtn').textContent=gon?'Disconnect':'Connect';$('svGarminBtn').className='btn sm'+(gon?'':' pri');
   $('cbDomain').textContent=location.hostname||'sharakcode.github.io'}
 $('svStravaBtn').onclick=()=>{if(svOn()){if($('svStravaBtn').textContent!=='Tap to confirm'){$('svStravaBtn').textContent='Tap to confirm';return}
     const s=sv();svSet({cid:s.cid,sec:s.sec});toast('Strava disconnected');return}
   const d=$('stravaSetup');d.open=true;const s=sv();if(s){$('sCid').value=s.cid||'';$('sSec').value=s.sec||''}d.scrollIntoView({behavior:'smooth',block:'start'})};
-$('svGarminBtn').onclick=()=>{const d=$('garminHow');d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})};
+/* ---- Garmin: through your own free Cloudflare relay (garmin-relay/worker.js); address and password stay in this browser only ---- */
+const GK='mc-garmin',gm=()=>{try{return JSON.parse(localStorage.getItem(GK)||'null')}catch(e){return null}},gmOn=()=>{const g=gm();return!!(g&&g.url&&g.pw&&g.ok)};
+const gmSet=v=>{try{v?localStorage.setItem(GK,JSON.stringify(v)):localStorage.removeItem(GK)}catch(e){}renderSvc()};
+async function gmGet(path,bin,g=gm()){let r;try{r=await fetch(g.url+path,{headers:{Authorization:'Bearer '+g.pw},cache:'no-store'})}
+  catch(e){throw Error('Could not reach your Garmin relay - check the address and your connection.')}
+  if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(e){}const er=Error(r.status===401?'Wrong relay password.':m||`Garmin relay error ${r.status}.`);er.status=r.status;throw er}
+  return bin?r.arrayBuffer():r.json()}
+const gmDate=s=>{const m=String(s||'').match(/^(\d{4}-\d\d-\d\d)/);return m?m[1]:null};
+async function gmFileAct(id){const ents=await unzip(await gmGet(`/activity/${id}/file`,true)),e=ents.find(x=>/\.(fit|tcx|gpx)(\.gz)?$/i.test(x.name));
+  if(!e)throw Error('no activity file');return actFromFile(e.name,await e.data())}
+async function garminSync(auto,say){const g=gm();if(!g)return;syncing=true;$('syncBtn').disabled=true;say('Syncing Garmin…');
+  try{const seen=new Set(g.seen||[]),since=g.since?dnum(g.since)-3:localToday()-56,list=[];
+    for(let start=0;start<300;start+=100){const page=await gmGet(`/activities?start=${start}&limit=100&startDate=${iso(since)}&endDate=${iso(localToday()+1)}`);
+      const arr=Array.isArray(page)?page:findArr(page);list.push(...arr);if(arr.length<100)break}
+    const todo=list.filter(x=>x&&x.activityId&&!seen.has(String(x.activityId))).sort((a,b)=>String(a.startTimeLocal||a.startTimeGMT)<String(b.startTimeLocal||b.startTimeGMT)?-1:1);
+    let n=0,withS=0,added=0;const batch=todo.slice(0,30);
+    for(const x of batch){n++;say(`Importing Garmin ${n} of ${batch.length}…`);const id=String(x.activityId),type=(x.activityType&&(x.activityType.typeKey||x.activityType))||'running',sp=sportOf(String(type));
+      const name=x.activityName||SPNAME[sp],date=gmDate(x.startTimeLocal)||(x.startTimeGMT?localDate(Date.parse(String(x.startTimeGMT).replace(' ','T')+'Z')):null);let res=null;
+      try{const{a,s}=await gmFileAct(id);a.name=name;if(sp!=='other'){a.sport=sp;a.run=sp==='run'}if(date)a.date=date;res=await saveActivity(a,s,'gps');if(s&&res!=='dup')withS++}
+      catch(e){if(e.status===401)throw e}
+      if(res==null&&date){const cad=x.averageRunningCadenceInStepsPerMinute;
+        res=await saveActivity({id,name,sport:sp,run:sp==='run',date,meters:+x.distance||0,seconds:+x.movingDuration||+x.duration||null,hr:+x.averageHR||null,hrMax:+x.maxHR||null,elev:x.elevationGain!=null?+x.elevationGain:null,cad:sp==='run'&&cad?+cad:null},null,'garmin')}
+      if(res&&res!=='dup'&&res!=='bad')added++;seen.add(id)}
+    const done=todo.length<=30;gmSet(Object.assign(gm()||g,{seen:[...seen].slice(-800),since:done?iso(localToday()):g.since,at:new Date().toISOString()}));
+    say(todo.length?`Imported ${added} new activit${added===1?'y':'ies'} from Garmin (${withS} with charts).`+(done?'':' Tap Sync again for more.'):`Garmin up to date - nothing new since ${fd(since,{month:'short',day:'numeric'})}.`);render()}
+  catch(e){say(e.message||'Garmin sync failed.');if(e.status===401&&!auto){const d=$('garminHow');d.open=true}}
+  finally{syncing=false;$('syncBtn').disabled=false;renderSvc()}}
+async function syncAll(auto){if(syncing)return;const info=$('syncInfo'),say=t=>{info.textContent=t;$('syncAct').textContent=t.length<40?t:''};
+  if(gmOn())await garminSync(auto,say);
+  if(svOn()||st.prefs.strava_linked||!gmOn())await stravaSync(auto)}
+const gmDue=()=>gmOn()&&Date.now()-Date.parse(gm().at||0)>18e5;
+$('svGarminBtn').onclick=()=>{if(gmOn()){if($('svGarminBtn').textContent!=='Tap to confirm'){$('svGarminBtn').textContent='Tap to confirm';return}
+    const g=gm();gmSet({url:g.url});toast('Garmin disconnected');return}
+  const d=$('garminHow');d.open=true;const g=gm();if(g&&g.url)$('gUrl').value=g.url;d.scrollIntoView({behavior:'smooth',block:'start'})};
+$('garminForm').addEventListener('submit',async e=>{e.preventDefault();let url=$('gUrl').value.trim().replace(/\/+$/,''),pw=$('gPw').value;
+  if(url&&!/^https?:\/\//i.test(url))url='https://'+url;
+  if(!/^https:\/\/[^\s/]+\.[^\s/]+$/i.test(url)&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(url)){toast('Enter the relay address, like https://garmin-relay.yourname.workers.dev');return}
+  if(!pw){toast('Enter the relay password');return}
+  const btn=e.submitter||$('garminForm').querySelector('button');btn.disabled=true;btn.textContent='Checking…';
+  try{await gmGet('/ping',false,{url,pw});const old=gm();gmSet({url,pw,ok:true,seen:old&&old.url===url?old.seen:[],since:old&&old.url===url?old.since:null});$('gPw').value='';
+    $('garminHow').open=false;toast('Garmin connected - importing your activities');syncAll(false)}
+  catch(er){toast(er.message)}finally{btn.disabled=false;btn.textContent='Connect Garmin'}});
 $('stravaForm').addEventListener('submit',e=>{e.preventDefault();const cid=$('sCid').value.trim(),sec=$('sSec').value.trim();
   if(!/^\d+$/.test(cid)||sec.length<20){toast('Check the Client ID (a number) and Client Secret (a long code)');return}
   svSet({cid,sec});location.href=`https://www.strava.com/oauth/authorize?client_id=${encodeURIComponent(cid)}&response_type=code&redirect_uri=${encodeURIComponent(REDIR())}&approval_prompt=auto&scope=read,activity:read_all&state=mc-strava`});
@@ -1343,7 +1394,7 @@ $('planForm').addEventListener('submit',async e=>{e.preventDefault();
     await put('plan-'+id,plan,true);await put('prefs',Object.assign({},st.prefs,{active:id}));$('planForm').hidden=true;off=0;toast(editing?'Plan updated - schedule rebuilt':'New plan created');show('plan')}
   catch(err){toast('Check the plan: '+err.message)}});
 $('prefForm').addEventListener('submit',async e=>{e.preventDefault();await put('prefs',Object.assign({},st.prefs,{unit:$('sUnit').value,hr_max:+$('sMax').value||null,hr_rest:+$('sRest').value||null}));toast('Saved')});
-$('syncBtn').onclick=()=>stravaSync(false);
+$('syncBtn').onclick=()=>syncAll(false);
 $('bkBtn').onclick=async()=>{const b=await makeBackup(),txt=JSON.stringify(b),name=`marathon-coach-backup-${iso(localToday())}.json`;
   if(window.claude){let dl=null;try{dl=await window.claude.use('downloads')}catch(e){}
     if(dl){try{await dl.save({filename:name,data:new Blob([txt],{type:'application/json'})});toast('Backup saved');return}catch(e){if(e&&e.code==='cancelled')return}}
@@ -1363,8 +1414,8 @@ $('csvBtn').onclick=async()=>{const rows=[['date','distance_'+UNIT,'time','pace'
 
 render();connect();stravaReturn();
 /* pull new Strava runs automatically when the app opens (at most every 30 minutes) */
-if(svOn()&&!/[?&]state=mc-strava/.test(location.search)&&Date.now()-Date.parse(st.prefs.strava_at||0)>18e5)setTimeout(()=>stravaSync(true),1200);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&svOn()&&Date.now()-Date.parse(st.prefs.strava_at||0)>18e5)stravaSync(true)});
+if(!/[?&]state=mc-strava/.test(location.search)&&(gmDue()||svOn()&&Date.now()-Date.parse(st.prefs.strava_at||0)>18e5))setTimeout(()=>syncAll(true),1200);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(gmDue()||svOn()&&Date.now()-Date.parse(st.prefs.strava_at||0)>18e5))syncAll(true)});
 try{if(!window.claude&&navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 }
 </script>
