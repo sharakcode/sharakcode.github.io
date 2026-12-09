@@ -87,6 +87,7 @@ details.wk[open] summary b{color:var(--mars)}
   <div id="bib"></div>
   <div class="wkbar"><button class="round" id="prev" aria-label="Previous week">‹</button><div class="t" id="wkT"></div><button class="round" id="next" aria-label="Next week">›</button></div>
   <div class="list" id="wkList"></div>
+  <div class="klegend" aria-hidden="true"><span class="k-e">Easy</span><span class="k-q">Workout</span><span class="k-l">Long run</span><span class="k-r">Race</span></div>
   <p class="hint">Tap a day for details. Missed days are spotted automatically. Synced or logged runs are matched to the plan.</p>
 </section>
 
@@ -178,7 +179,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
     <label>Goal time<input id="pGoal" placeholder="4:30:00"></label>
     <label>Race date<input type="date" id="pRace"></label>
     <label>Training starts<input type="date" id="pStart"></label>
-    <p class="hint full" style="margin:-4px 0 0">Give the race date, the start date, or both. Only a start date: the plan uses the standard length and picks the race day. Only a race date: training starts this week.</p>
+    <p class="hint full" style="margin:-4px 0 0">Give the race date, the start date, or both. Only a start date: the plan uses the standard length and picks the race day. Only a race date: training starts today. Nothing before the start date is scheduled or marked missed.</p>
     <label>Longest run lately (<span class="uL">mi</span>)<input id="pLong" inputmode="decimal" placeholder="6"></label>
     <label>Busy until (optional)<input type="date" id="pBusy"></label>
     <label>Hard run day<select id="pQ"></select></label>
@@ -226,6 +227,81 @@ nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2
 </nav>
 <div class="toast" id="toast" role="status"></div>
 
+<style>
+/* ===== pro polish: grouped cards on a tinted page, colour-coded workouts, progress bars, frosted tab bar ===== */
+:root{--bg:light-dark(#f4f1ee,#0e0c0b);--card:light-dark(#ffffff,#1b1715);--paper:light-dark(#f1ece8,#262019);--line:light-dark(#e8e1dc,#2e2724);
+  --k-e:light-dark(#1f8a4c,#5fd08a);--k-q:light-dark(#d9730d,#f5a356);--k-l:var(--mars);--k-r:light-dark(#7a1fa2,#d08bff);
+  --shadow:0 1px 2px rgb(0 0 0/.05),0 4px 16px rgb(0 0 0/.06);--r:16px}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+button,a,label,summary{touch-action:manipulation}
+.num,.cd{font-variant-numeric:tabular-nums}
+/* header */
+header{background:linear-gradient(160deg,var(--mars) 0%,var(--mars2) 140%);padding:calc(10px + env(safe-area-inset-top)) 0 14px;box-shadow:0 2px 12px rgb(0 0 0/.12)}
+header .wrap{align-items:center}
+header p{font-size:13px;opacity:.88;line-height:1.35}
+.count{background:rgb(255 255 255/.16);border-radius:14px;padding:8px 12px;text-align:center;min-width:76px}
+.count b{font-size:32px}.count small{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.9}
+.sync{font-size:12px;padding:10px 2px 0}
+/* section headings */
+h2{font-size:28px;letter-spacing:-.01em}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin:26px 2px 10px}
+/* cards */
+.bib{background:var(--card);border:0;border-radius:22px;box-shadow:var(--shadow);padding:22px 18px 18px}
+.bib::before,.bib::after{background:var(--bg);border:0;box-shadow:inset 0 1px 2px rgb(0 0 0/.15)}
+.bib .when{letter-spacing:.08em;font-size:12px}
+.bib .what{font-size:24px;margin-top:2px}
+.bib .desc{color:var(--ink);opacity:.86;line-height:1.5}
+.list,#runsList,#plansList{background:var(--card);border:0;border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+.list:empty,#runsList:empty,#plansList:empty{display:none}
+.row{position:relative;padding:14px 14px 14px 18px;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}
+.row::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--k-e)}
+.row.k-q::before{background:var(--k-q)}.row.k-l::before{background:var(--k-l)}.row.k-r::before{background:var(--k-r)}
+#plansList .row::before{display:none}
+.row.today{background:color-mix(in srgb,var(--mars) 7%,transparent)}
+.row .mi{font-size:24px}
+.row .more{padding:10px 0 2px 64px;line-height:1.5}
+.klegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mute);margin:12px 4px 0}
+.klegend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--k-e)}
+.klegend .k-q::before{background:var(--k-q)}.klegend .k-l::before{background:var(--k-l)}.klegend .k-r::before{background:var(--k-r)}
+/* week bar + progress */
+.wkbar{margin:24px 0 12px}.wkbar .t{font-size:13px;color:var(--mute)}.wkbar .t b{color:var(--ink)}
+.round{background:var(--card);border:0;box-shadow:var(--shadow);color:var(--ink)}
+.pbar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px}.pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--mars),var(--k-q));transition:width .4s}
+/* full plan: one card per week */
+details.wk{background:var(--card);border:0;border-radius:var(--r);box-shadow:var(--shadow);margin:0 0 10px;overflow:hidden}
+details.wk summary{padding:14px 16px;flex-wrap:wrap;align-items:center}
+details.wk summary .wkh{flex:1;display:grid}details.wk summary .wkh small{font-size:13px;color:var(--mute)}
+details.wk summary span b{font-size:20px;color:var(--ink)}
+details.wk summary .pbar{flex-basis:100%;margin-top:4px}
+details.wk.past{opacity:.78}details.wk.cur{outline:2px solid var(--mars);outline-offset:-2px}
+details.wk .list{box-shadow:none;border-radius:0;border-top:1px solid var(--line)}
+/* buttons + forms */
+.btn{border-radius:12px;border:0;background:var(--paper);color:var(--ink);transition:transform .08s,filter .15s}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--mars);color:#fff;box-shadow:0 2px 8px color-mix(in srgb,var(--mars) 35%,transparent)}
+input,select,textarea{background:var(--card);border-radius:12px}
+form.f,.box,#prefForm{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px}
+.box{background:var(--card)}
+.seg{background:var(--paper);border:0;border-radius:12px;padding:3px;gap:3px}.seg button{border-radius:9px}.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.chip{font-size:11px;letter-spacing:.02em}
+.notes li{background:var(--card);box-shadow:var(--shadow);border-left:4px solid var(--mars);border-radius:12px}
+.kpi{background:var(--card);box-shadow:var(--shadow)}
+.fig,.chart{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow)}
+.fig>svg{inset:10px 8px 6px}.chart{padding:14px 10px 0;border-bottom:0}
+.act{padding:12px 14px}.act:last-child{border-bottom:0}
+.how{background:var(--card);border:0;box-shadow:var(--shadow)}
+.drop{background:var(--card);border-radius:var(--r)}
+.warnbox{border-radius:12px}
+/* frosted bottom tab bar with active pill */
+nav.tabs{background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border-top:.5px solid var(--line)}
+nav.tabs button{font-size:11px;gap:2px;min-height:58px}
+nav.tabs button svg{padding:2px 12px;width:48px;height:28px;border-radius:99px;transition:background .2s}
+nav.tabs button.on svg{background:color-mix(in srgb,var(--mars) 14%,transparent)}
+.toast{border-radius:14px;box-shadow:0 6px 24px rgb(0 0 0/.25);bottom:calc(92px + env(safe-area-inset-bottom))}
+main section.on{animation:fadein .18s ease-out}@keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+</style>
+
 <script>
 {
 /* ================= utilities ================= */
@@ -258,7 +334,9 @@ const DEARBORN={id:'dearborn',name:"Martian Marathon - Dearborn",distance:'marat
 
 function genPlan(P){
   const D=DIST[P.distance]||DIST.marathon,race=dnum(P.race_date),rm=monday(race),days=Object.assign({},DEFDAYS,P.days||{});
-  let start=monday(dnum(P.start_date||P.race_date)),n=(rm-start)/7+1,warn=[];
+  /* begin = the real first training day; weeks still run Mon-Sun, but nothing is scheduled before begin */
+  const begin=dnum(P.start_date||P.race_date);
+  let start=monday(begin),n=(rm-start)/7+1,warn=[];
   if(n<3){n=3;start=rm-14}
   if(n<D.minW)warn.push(`Only ${n} weeks to race day. ${D.minW}+ weeks is the safe minimum for a ${D.label.toLowerCase()} - expect a shortened build and keep the goal modest.`);
   const taperN=D.taper.length,B=Math.max(1,n-taperN-1),busy=P.busy_until?dnum(P.busy_until):-1e9;
@@ -281,7 +359,7 @@ function genPlan(P){
   const qD=l=>clamp(R(l*.33+1.5),3,D.qMax),mD=l=>clamp(R(l*.3+1.5),3,D.qMax),oD=l=>clamp(R(l*.22+1.5),3,5);
   let qi=0;
   for(let i=0;i<n;i++){const mon=start+7*i,w=L[i],wos=[],at=s=>mon+DN.indexOf(days[s]||DEFDAYS[s]);
-    const add=(slot,kind,miles,extra={})=>{const date=slot==='R'?race:at(slot);if(slot!=='R'&&w.race&&date>=race)return;
+    const add=(slot,kind,miles,extra={})=>{const date=slot==='R'?race:at(slot);if(slot!=='R'&&(w.race&&date>=race||date<begin))return;
       wos.push({id:iso(date)+':'+slot,date,slot,kind,miles,extra,optional:slot==='O',week:i+1,adj:[]})};
     const isBusy=mon<=busy;let ph=w.ph;
     if(w.race){add('Q','strides',D.raceWeekQ);add('M','shakeout',3);add('R','race',D.mi)}
@@ -298,14 +376,14 @@ function genPlan(P){
       if(i===tuneAt)add('L','tune',P.distance==='marathon'?13.1:D.tune.mi+2,{race_mi:D.tune.mi,label:D.tune.label});
       else add('L','long',w.L,P.distance==='marathon'&&w.L>=15&&w.L<peak&&!w.step?{mp_finish:w.L>=17?3:2}:{})}
     wos.sort((a,b)=>a.date-b.date);weeks.push({no:i+1,mon,sun:mon+6,phase:ph,wos})}
-  return{weeks,start,n,race,peak,warn,D,taperFrom:weeks[Math.max(0,n-1-taperN)].mon}}
+  return{weeks,start,begin:Math.max(begin,start),n,race,peak,warn,D,taperFrom:weeks[Math.max(0,n-1-taperN)].mon}}
 
 /* ================= coach engine (plan + logs -> adapted plan) ================= */
 function zonesFor(P){const D=DIST[P.distance]||DIST.marathon,g=parseHMS(P.goal_time),mt=g*(MAR/D.mi)**1.06,mp=mt/MAR,rp=g/D.mi;
   return{RP:[rp,rp],E:[mp*1.12,mp*1.22],L:[mp*1.08,mp*1.18],T:[mp*.92,mp*.94],I:[mp*.85,mp*.87],goal:g,mt}}
 function buildCoach(st,P,today){
-  const G=genPlan(P),Z=zonesFor(P),{start,n,race,D}=G,logsAll=st.logs.filter(l=>l.type!=='cross');
-  const C={P,G,Z,D,start,n,race,today,weeks:JSON.parse(JSON.stringify(G.weeks)),msgs:[],metrics:null};
+  const G=genPlan(P),Z=zonesFor(P),{start,begin,n,race,D}=G,logsAll=st.logs.filter(l=>l.type!=='cross');
+  const C={P,G,Z,D,start,begin,n,race,today,weeks:JSON.parse(JSON.stringify(G.weeks)),msgs:[],metrics:null};
   const all=()=>C.weeks.flatMap(w=>w.wos);C.all=all;
   const runs=(before,since)=>logsAll.filter(l=>(before==null||dnum(l.date)<before)&&(since==null||dnum(l.date)>=since));
   C.wIdx=d=>clamp(Math.floor((monday(d)-start)/7),0,n-1);
@@ -316,14 +394,14 @@ function buildCoach(st,P,today){
         r.push(Math.min(1,logs.filter(l=>dnum(l.date)>=wk.mon&&dnum(l.date)<=wk.sun).reduce((a,l)=>a+l.miles,0)/req))}}
     m.compliance=r.length?r.reduce((a,b)=>a+b)/r.length:null;
     const rec=logs.filter(l=>dnum(l.date)>=E-21).map(l=>l.miles);m.longest21=rec.length?Math.max(...rec):0;
-    m.gap=logs.length?E-Math.max(...logs.map(l=>dnum(l.date))):E-start;
-    {let prev=start,ret=null;for(const d of[...new Set(logs.map(l=>dnum(l.date)))].sort((a,b)=>a-b)){if(d-prev>=10)ret=d;prev=d}if(E-prev>=10)ret=E;m.ret=(ret!=null&&E-ret<=13)?ret:null}
+    m.gap=logs.length?E-Math.max(begin,...logs.map(l=>dnum(l.date))):E-begin;
+    {let prev=begin,ret=null;for(const d of[...new Set(logs.map(l=>dnum(l.date)))].sort((a,b)=>a-b)){if(d-prev>=10)ret=d;prev=d}if(E-prev>=10)ret=E;m.ret=(ret!=null&&E-ret<=13)?ret:null}
     m.hard=logs.filter(l=>dnum(l.date)>=E-7&&(l.rpe||0)>=8&&!['race','quality'].includes(l.type)).length>=2;
     m.hurt=st.skips.some(k=>dnum(k.date)>=E-7&&dnum(k.date)<cut&&/sick|ill|injur|pain|hurt/i.test(k.reason||''));
     return m}
   const bmap={};G.weeks.forEach(wk=>wk.wos.forEach(w=>bmap[w.id]=w));
   function rules(E,inc){C.weeks.forEach(wk=>wk.wos.forEach((w,i)=>{if(w.date>=E)wk.wos[i]=JSON.parse(JSON.stringify(bmap[w.id]))}));
-    if(E-start<7)return null;
+    if(E-begin<7)return null;
     const m=metrics(E,inc),wEnd=Math.max(E+13,m.ret!=null?m.ret+13:0);let f=1,why=null;const c=m.compliance;
     if(c!=null&&c<.5){f=.7;why=`only ${R(c*100)}% of planned miles done in the last 2 weeks`}else if(c!=null&&c<.8){f=.85;why=`${R(c*100)}% of planned miles done in the last 2 weeks`}
     const ret=m.ret!=null;if(ret){f=Math.min(f,.7);why=m.gap>=10?`${m.gap} days without a logged run`:'easing back in after a break'}
@@ -338,11 +416,11 @@ function buildCoach(st,P,today){
         if(nw<w.miles){w.adj.push(`shortened from ${u.d(w.miles)} (${why})`);w.miles=nw;if(w.extra.work)w.extra.work=Math.max(1,Math.min(w.extra.work,nw-2))}}}
     return m}
   const ci=C.wIdx(today);for(let i=1;i<=ci;i++)if(C.weeks[i].mon<=today)C.metrics=rules(C.weeks[i].mon,false);
-  if(today>=start)C.metrics=rules(today,true);
+  if(today>=begin)C.metrics=rules(today,true);
   /* match logs to workouts */
   const skips={};st.skips.forEach(k=>skips[k.date]=k.reason||'');
   for(const wk of C.weeks){const wos=wk.wos;wos.forEach(w=>w.log=null);
-    const logs=logsAll.filter(l=>dnum(l.date)>=wk.mon&&dnum(l.date)<=wk.sun).sort((a,b)=>a.date<b.date?-1:1),free=[];
+    const logs=logsAll.filter(l=>dnum(l.date)>=Math.max(wk.mon,begin)&&dnum(l.date)<=wk.sun).sort((a,b)=>a.date<b.date?-1:1),free=[];
     for(const l of logs){const key=l.for_date||l.date,t=wos.find(w=>iso(w.date)===key&&!w.log);if(t)t.log=l;else free.push(l)}
     for(const l of free){const d=dnum(l.date),open=wos.filter(w=>!w.log),lg=open.find(w=>['long','tune','race'].includes(w.kind)&&l.miles>=.7*w.miles);
       if(lg){lg.log=l;continue}const o=open.filter(w=>!['long','tune','race'].includes(w.kind)).sort((a,b)=>(a.optional-b.optional)||(Math.abs(a.date-d)-Math.abs(b.date-d)));if(o.length)o[0].log=l}
@@ -369,7 +447,7 @@ function buildCoach(st,P,today){
   C.pred=races.length?{from:races.at(-1),sec:races.at(-1).seconds*(D.mi/races.at(-1).miles)**1.06}:null;
   /* advice */
   const M=C.msgs,left=race-today,cur=C.weeks[ci],m=C.metrics;
-  if(today<start)M.push(`Plan starts ${fd(start,{weekday:'short',month:'short',day:'numeric'})}.`);
+  if(today<begin)M.push(`Plan starts ${fd(begin,{weekday:'short',month:'short',day:'numeric'})}.`);
   M.push(left>=0?`Week ${cur.no} of ${n}: ${cur.phase}. ${left} days to race day.`:'Race day has passed - congratulations! Make a new plan in Settings.');
   G.warn.forEach(w=>M.push(w));
   if(today<=busy)M.push(`Busy period until ${fd(busy,{month:'short',day:'numeric'})}: keep 2-3 short runs and the long run going. The plan adapts to what you log.`);
@@ -673,7 +751,10 @@ const chip=w=>(CHIP[w.status]?`<span class="chip c-${w.status}">${CHIP[w.status]
 const logTxt=l=>`${u.d(l.miles)}${l.seconds?' in '+hms(l.seconds)+' ('+u.p(l.seconds/l.miles)+')':''}${l.hr_avg?', '+l.hr_avg+' bpm':''}${l.rpe?', RPE '+l.rpe:''}`;
 function actions(w){if(w.kind==='race'&&w.date>C.today)return'';
   return `<div class="acts">${w.log?`<button class="btn sm" data-open="${esc(w.log.id)}">View run</button>`:`<button class="btn sm pri" data-quick="${w.id}">Done as planned</button><button class="btn sm" data-log="${w.id}">Log details</button>`}${w.status==='skipped'?`<button class="btn sm" data-unskip="${iso(w.date)}">Un-skip</button>`:w.log?'':`<button class="btn sm" data-skip="${w.id}">Skip</button>`}</div>`}
-function rowHTML(w){const d=w.date;return `<div class="row ${w.status==='today'?'today':''} ${openId===w.id?'open':''}" data-row="${w.id}">
+const kgrp=k=>QUAL.has(k)?'q':k==='long'||k==='tune'?'l':k==='race'?'r':'e';
+const pbar=(d,p)=>`<div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p?R(Math.min(1,d/p)*100):0}"><i style="width:${p?Math.min(100,d/p*100).toFixed(1):0}%"></i></div>`;
+const emptyWk=()=>`<p class="hint" style="padding:14px 4px;margin:0">No runs this week. Your plan starts ${fd(C.begin,{weekday:'long',month:'short',day:'numeric'})}.</p>`;
+function rowHTML(w){const d=w.date;return `<div class="row k-${kgrp(w.kind)} ${w.status==='today'?'today':''} ${openId===w.id?'open':''}" data-row="${w.id}">
   <button class="top" data-tog="${w.id}"><div class="d">${fd(d,{weekday:'short'})}<b class="num">${fd(d,{day:'numeric'})}</b></div>
   <div class="m"><div class="k">${esc(C.title(w))}${w.optional?' <span class="hint">optional</span>':''}${chip(w)}</div><div class="s">${esc(C.pace(w))}</div></div>
   <div class="mi num">${u.v(w.miles).toFixed(1)}</div></button>
@@ -692,11 +773,11 @@ function render(){
    <div class="dist num">${u.v(nx.miles).toFixed(1)}<small> ${UNIT}</small></div><div class="what cd">${esc(C.title(nx))}${nx.optional?' (optional)':''}</div>
    <div class="pace">${esc(C.pace(nx))}</div><p class="desc">${esc(C.desc(nx))}</p>${nx.adj.map(a=>`<div class="adj">Adjusted: ${esc(a)}</div>`).join('')}${actions(nx).replace('btn sm pri','btn pri grow').replace(/btn sm"/g,'btn"')}</div>`;
   const wi=clamp(C.wIdx(C.today)+off,0,C.n-1),wk=C.weeks[wi],[p,o,d]=C.totals(wk);
-  $('wkT').innerHTML=`<b class="cd">Week ${wk.no} of ${C.n} · ${esc(wk.phase)}</b>${fd(wk.mon,{month:'short',day:'numeric'})} - ${fd(wk.sun,{month:'short',day:'numeric'})} · ${u.d(d)} of ${u.d(p)}${o?' (+'+u.d(o)+' opt.)':''}`;
-  $('wkList').innerHTML=wk.wos.map(rowHTML).join('');
+  $('wkT').innerHTML=`<b class="cd">Week ${wk.no} of ${C.n} · ${esc(wk.phase)}</b>${fd(wk.mon,{month:'short',day:'numeric'})} - ${fd(wk.sun,{month:'short',day:'numeric'})} · ${u.d(d)} of ${u.d(p)}${o?' (+'+u.d(o)+' opt.)':''}${pbar(d,p)}`;
+  $('wkList').innerHTML=wk.wos.length?wk.wos.map(rowHTML).join(''):emptyWk();
   const cw=C.wIdx(C.today);
   $('planWarn').innerHTML=C.G.warn.map(w=>`<div class="warnbox">${esc(w)}</div>`).join('');
-  $('planList').innerHTML=C.weeks.map((wk,i)=>{const[p,o,d]=C.totals(wk);return `<details class="wk" ${i===cw?'open':''}><summary><b class="cd">Week ${wk.no} · ${esc(wk.phase)}</b><span>${fd(wk.mon,{month:'short',day:'numeric'})}<br>${u.d(p)}${d?' · logged '+u.d(d):''}</span></summary><div class="list">${wk.wos.map(rowHTML).join('')}</div></details>`}).join('');
+  $('planList').innerHTML=C.weeks.map((wk,i)=>{const[p,o,d]=C.totals(wk);return `<details class="wk ${i===cw?'cur':''} ${wk.sun<C.today?'past':''}" ${i===cw?'open':''}><summary><div class="wkh"><b class="cd">Week ${wk.no}${i===cw?' <span class="chip c-today">This week</span>':''}</b><small>${esc(wk.phase)}</small></div><span><b class="num">${u.v(p).toFixed(0)}</b> ${UNIT}<br>${fd(wk.mon,{month:'short',day:'numeric'})}</span>${pbar(d,p)}</summary><div class="list">${wk.wos.length?wk.wos.map(rowHTML).join(''):emptyWk()}</div></details>`}).join('');
   renderRuns();renderProg();renderSettings()}
 
 function renderRuns(){
@@ -842,9 +923,9 @@ $('planForm').addEventListener('submit',async e=>{e.preventDefault();
   const dist=$('pDist').value,D=DIST[dist],today=localToday();let race=$('pRace').value,start=$('pStart').value;
   try{const g=$('pGoal').value.trim()||({marathon:'4:30:00',half:'2:05:00',tenk:'0:58:00'}[dist]);parseHMS(g);
     if(!race&&!start)throw Error('give a race date or a training start date');
-    if(!start)start=iso(monday(today));if(!race)race=iso(monday(dnum(start))+7*(D.defW-1)+5);
+    if(!start)start=iso(today);if(!race)race=iso(monday(dnum(start))+7*(D.defW-1)+5);
     if(dnum(race)<=dnum(start))throw Error('race must be after the start');
-    const id=editing||('p'+newId()),plan={name:$('pName').value.trim()||`${D.label} ${fd(dnum(race),{month:'short',year:'numeric'})}`,distance:dist,race_date:race,start_date:iso(monday(dnum(start))),goal_time:g,
+    const id=editing||('p'+newId()),plan={name:$('pName').value.trim()||`${D.label} ${fd(dnum(race),{month:'short',year:'numeric'})}`,distance:dist,race_date:race,start_date:start,goal_time:g,
       current_long:$('pLong').value?+u.toMi($('pLong').value).toFixed(1):D.start,busy_until:$('pBusy').value||null,days:{Q:$('pQ').value,M:$('pM').value,O:$('pO').value,L:$('pL').value}};
     if(Object.values(plan.days).length!==new Set(Object.values(plan.days)).size)throw Error('pick four different days');
     await put('plan-'+id,plan,true);await put('prefs',Object.assign({},st.prefs,{active:id}));$('planForm').hidden=true;off=0;toast(editing?'Plan updated - schedule rebuilt':'New plan created');show('plan')}
