@@ -191,6 +191,45 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <h3>Plan history</h3><div id="hist"></div>
 </section>
 
+<style>
+.frt{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+.frt th,.frt td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.frt th{font-size:12px;color:var(--mute);font-weight:600}
+.frt th:first-child,.frt td:first-child{text-align:left;white-space:normal}.frt tr:last-child td{border-bottom:0}.frt .dotc{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.frt .lead{color:var(--ok);font-weight:700}.frt small{display:block;font-size:11px;color:var(--mute);font-weight:500}
+.frchart{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;height:150px;align-items:end;margin:10px 0 4px;padding:10px 10px 0;background:var(--card);border-radius:var(--r) var(--r) 0 0;box-shadow:var(--shadow)}
+.frchart .wk{display:flex;gap:2px;align-items:end;height:100%}.frchart .wk i{flex:1;border-radius:3px 3px 0 0;min-height:2px}.frchart .wk.cur{background:color-mix(in srgb,var(--mars) 6%,transparent);border-radius:6px 6px 0 0}
+.fraxis{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;font-size:11px;color:var(--mute);text-align:center;padding:4px 10px 8px;background:var(--card);border-radius:0 0 var(--r) var(--r);box-shadow:var(--shadow)}
+.frrun{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.frrun .d{color:var(--mute);font-size:13px;min-width:74px}.frrun .x{text-align:right;font-variant-numeric:tabular-nums}.frrun .x small{display:block;color:var(--mute);font-size:12px}
+.frempty{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 16px;margin:10px 0}.frempty b{display:block;font-size:17px;margin-bottom:6px}
+.frhub{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 16px;margin:8px 0}
+</style>
+<section id="v-friends">
+  <h2>Friends</h2>
+  <div id="frTop"></div>
+  <div id="frCards"></div>
+  <h2 style="margin-top:28px">Share with friends</h2>
+  <form class="f" id="frMeForm">
+    <label class="full">Your name (what friends see)<input id="frName" maxlength="30" autocomplete="nickname" placeholder="e.g. Rakesh"></label>
+    <button class="btn pri full" type="submit">Share my runs (link)</button>
+    <p class="hint full" style="margin:0">Sends a link with your name, plan, weekly miles and your last 20 runs (distance, time, pace, heart rate). No maps, notes or comments. Your friend opens it in Marathon Coach and sees you next to them. A link is a snapshot: share again to update it, or use a live group below.</p>
+  </form>
+  <h3 style="margin-top:24px">Live friends group</h3>
+  <div id="frHubState"></div>
+  <form class="f" id="frHubForm">
+    <label class="full">Relay address<input id="frUrl" type="text" inputmode="url" placeholder="https://garmin-relay.yourname.workers.dev" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+    <label class="full">Group code<input id="frCode" type="password" autocomplete="off"></label>
+    <button class="btn pri full" type="submit">Join group</button>
+    <p class="hint full" style="margin:0">Everyone in the group sees each other's latest runs automatically whenever they open the app. Ask the friend who runs the relay for its address and the group code (never the relay password).</p>
+  </form>
+  <details class="how"><summary>Host a friends group on your Garmin relay</summary><ol>
+    <li>Make sure your relay runs the latest <a href="https://github.com/sharakcode/sharakcode.github.io/blob/main/garmin-relay/worker.js" target="_blank" rel="noopener">garmin-relay/worker.js</a> (Edit code → paste → Deploy). No Garmin? The same relay works for friends only.</li>
+    <li>Cloudflare dashboard → <b>Storage &amp; Databases → KV → Create</b> a namespace (any name, e.g. friends).</li>
+    <li>Your worker → <b>Settings → Bindings → Add → KV namespace</b>: variable name <b>FRIENDS</b>, pick that namespace. Deploy.</li>
+    <li>Worker → <b>Settings → Variables and Secrets</b> → add a <b>Secret</b> <b>FRIENDS_CODE</b> = a group code you make up.</li>
+    <li>Join here with the relay address and group code, then send both to your friends.</li></ol>
+    <p class="hint">Free Cloudflare limits are far above what a group of friends uses. Up to 30 members; anyone inactive for 4 months drops off.</p></details>
+</section>
+
 <section id="v-set">
   <h2>Plans</h2>
   <div class="list" id="plansList"></div>
@@ -281,7 +320,8 @@ nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2
   <button data-v="plan"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Plan</button>
   <button data-v="runs"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 6-8 3 3"/><path d="M3 21h18"/></svg>Runs</button>
   <button data-v="prog"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progress</button>
-  <button data-v="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Settings</button>
+  <button data-v="friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.1 4.5 1.8 5 4.9"/></svg>Friends</button>
+<button data-v="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Settings</button>
 </nav>
 <div class="toast" id="toast" role="status"></div>
 
@@ -1105,7 +1145,7 @@ function render(){
   const cw=C.wIdx(C.today);
   $('planWarn').innerHTML=C.G.warn.map(w=>`<div class="warnbox">${esc(w)}</div>`).join('');
   $('planList').innerHTML=C.weeks.map((wk,i)=>{const[p,o,d]=C.totals(wk);return `<details class="wk ${i===cw?'cur':''} ${wk.sun<C.today?'past':''}" ${i===cw?'open':''}><summary><div class="wkh"><b class="cd">Week ${wk.no}${i===cw?' <span class="chip c-today">This week</span>':''}</b><small>${esc(wk.phase)}</small></div><span><b class="num">${u.v(p).toFixed(0)}</b> ${UNIT}<br>${fd(wk.mon,{month:'short',day:'numeric'})}</span>${pbar(d,p)}</summary><div class="list">${wk.wos.length?wk.wos.map(rowHTML).join(''):emptyWk()}</div></details>`}).join('');
-  renderRuns();renderProg();renderSettings()}
+  renderRuns();renderProg();renderSettings();renderFriends()}
 
 /* daily motivation: today's run, a gentle restart after missed runs, streaks */
 function nudge(){const t=C.today,all=C.all(),pep=PEP[t%PEP.length],nm=w=>`${C.title(w).toLowerCase()} (${u.d(w.miles)})`;
@@ -1281,7 +1321,96 @@ let rpe=5;$('fRpe').innerHTML=Array.from({length:10},(_,i)=>`<button type="butto
 const setR=v=>{rpe=v;document.querySelectorAll('#fRpe button').forEach(b=>b.classList.toggle('on',+b.dataset.r===v))};setR(5);
 $('fRpe').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setR(+b.dataset.r)});
 $('fDate').value=iso(localToday());$('fDate').addEventListener('change',fillFor);
-function show(v){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));scrollTo(0,0);if(v==='prog'||v==='runs')render()}
+/* ================= Friends: share links (no server) and a live group on your relay ================= */
+const FK='mc-friends',fr=()=>{try{return JSON.parse(localStorage.getItem(FK)||'null')||{}}catch(e){return{}}};
+const frSave=v=>{try{localStorage.setItem(FK,JSON.stringify(v))}catch(e){}};
+const rid=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>(b%36).toString(36)).join('');
+function frMe(){const f=fr();if(!f.me){f.me={id:rid(16),tok:rid(40),name:''};frSave(f)}return f.me}
+const FRC=['var(--mars)','#2f6fdf','var(--ok)','var(--warn)','var(--hr)','#7c4ddb'];
+function myCard(){const me=frMe(),t=C.today,runs=st.logs.filter(l=>l.type!=='cross'&&dnum(l.date)<=t).sort((a,b)=>a.date<b.date?1:-1),m0=monday(t),weeks=[];
+  for(let i=7;i>=0;i--){const a=m0-7*i,b=a+6,mi=runs.filter(l=>{const d=dnum(l.date);return d>=a&&d<=b}).reduce((s,l)=>s+(+l.miles||0),0);
+    const pl=C.all().filter(w=>!w.optional&&w.date>=a&&w.date<=b).reduce((s,w)=>s+w.miles,0);weeks.push([iso(a),+mi.toFixed(1),+pl.toFixed(1)])}
+  const req=C.all().filter(w=>!w.optional&&w.kind!=='race'&&w.date<t&&w.date>=C.begin),done=req.filter(w=>['done','partial'].includes(w.status)).length;
+  let streak=0;for(let i=req.length-1;i>=0&&['done','partial'].includes(req[i].status);i--)streak++;
+  return{v:1,id:me.id,name:(me.name||'').trim().slice(0,30)||'Runner',plan:{name:String(C.P.name||C.D.label).slice(0,60),dist:C.D.label,race:iso(C.race),goal:String(C.P.goal_time||''),week:C.wIdx(t)+1,of:C.n,started:t>=C.begin},
+    done,req:req.length,streak,weeks,runs:runs.slice(0,20).map(l=>({d:l.date,mi:+(+l.miles).toFixed(2),s:l.seconds||null,hr:l.hr_avg||null,k:l.type||'',n:String(l.name||'').slice(0,40)})),at:new Date().toISOString()}}
+function cleanCard(c){if(!c||typeof c!=='object'||!/^[a-z0-9]{8,32}$/.test(String(c.id)))throw Error('not a Marathon Coach friend summary');
+  const s=(v,n)=>String(v??'').slice(0,n),num=v=>v!=null&&v!==''&&Number.isFinite(+v)?+v:null,dt=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:null,p=c.plan||{};
+  return{id:c.id,name:s(c.name,30).trim()||'Runner',plan:{name:s(p.name,60),dist:s(p.dist,20),race:dt(p.race),goal:s(p.goal,10),week:num(p.week),of:num(p.of),started:!!p.started},
+    done:num(c.done),req:num(c.req),streak:num(c.streak),
+    weeks:(Array.isArray(c.weeks)?c.weeks:[]).slice(-12).filter(w=>Array.isArray(w)&&dt(w[0])).map(w=>[w[0],Math.max(0,num(w[1])||0),Math.max(0,num(w[2])||0)]),
+    runs:(Array.isArray(c.runs)?c.runs:[]).slice(0,30).filter(r=>r&&dt(r.d)).map(r=>({d:r.d,mi:Math.max(0,num(r.mi)||0),s:num(r.s),hr:num(r.hr),k:s(r.k,12),n:s(r.n,40)})),
+    at:isNaN(Date.parse(c.at))?new Date().toISOString():new Date(c.at).toISOString()}}
+function frAdd(c,src){if(c.id===frMe().id)return'self';const f=fr();f.cards=f.cards||{};const old=f.cards[c.id];if(old&&old.at>c.at)return'older';
+  f.cards[c.id]=Object.assign(c,{src:old&&old.src==='group'?'group':src,hid:!!(old&&old.hid)});frSave(f);return old?'updated':'added'}
+const b64u=buf=>{let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),ch=>ch.charCodeAt(0));
+const packCard=async c=>b64u(await new Response(new Blob([JSON.stringify(c)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+const unpackCard=async s=>JSON.parse(await new Response(new Blob([unb64u(s)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+async function frFromHash(){const m=location.hash.match(/^#f=([\w-]{20,})$/);if(!m)return;history.replaceState(null,'',location.pathname+location.search);
+  try{const c=cleanCard(await unpackCard(m[1])),r=frAdd(c,'link');show('friends');
+    toast(r==='self'?'That is your own link':r==='older'?`You already have newer runs from ${c.name}`:`${r==='added'?'Added':'Updated'} ${c.name}'s runs - share yours back below`)}
+  catch(e){toast('That friend link is damaged or incomplete - ask for it again')}}
+async function frShare(){const me=frMe();if(!me.name){toast('Add your name first');$('frName').focus();return}
+  const c=myCard(),url=`${location.origin}${location.pathname}#f=${await packCard(c)}`,text=`${c.name}'s training in Marathon Coach. Open it to compare with yours:`;
+  if(navigator.share){try{await navigator.share({title:`${c.name}'s runs`,text,url});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(url);toast('Link copied - paste it to your friend')}catch(e){prompt('Copy this link for your friend:',url)}}
+async function hubCall(path,body,h=fr().hub){let r;
+  try{r=await fetch(h.url+path,{method:body?'POST':'GET',headers:Object.assign({Authorization:'Bearer '+h.code},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,cache:'no-store'})}
+  catch(e){throw Error('Could not reach the friends group - check the address and your connection.')}
+  if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(e){}throw Object.assign(Error(r.status===401?'Wrong group code.':m||`Friends group error ${r.status}.`),{status:r.status})}return r.json()}
+async function hubSync(force){const f=fr();if(!f.hub||!f.hub.ok||!C)return;if(!force&&Date.now()-Date.parse(f.hub.at||0)<18e5)return;
+  try{const me=frMe(),card=myCard(),sig=JSON.stringify(Object.assign({},card,{at:0}));
+    if(force||sig!==f.hub.sig)await hubCall('/friends',{card,tok:me.tok});
+    const res=await hubCall('/friends'),ids=new Set();
+    for(const c of res.cards||[]){try{const cc=cleanCard(c);ids.add(cc.id);frAdd(cc,'group')}catch(e){}}
+    const g=fr();for(const [id,c] of Object.entries(g.cards||{}))if(c.src==='group'&&!ids.has(id))delete g.cards[id];
+    g.hub=Object.assign(g.hub||{},{at:new Date().toISOString(),sig,err:null});frSave(g)}
+  catch(e){const g=fr();if(g.hub){g.hub.err=e.message;g.hub.at=new Date().toISOString();frSave(g)}}
+  renderFriends()}
+const ago=s=>{const m=(Date.now()-Date.parse(s))/6e4;return m<2?'just now':m<60?`${R(m)} min ago`:m<1440?`${R(m/60)} h ago`:m<2880?'yesterday':`${R(m/1440)} days ago`};
+function renderFriends(){if(!C)return;const f=fr(),me=frMe(),mine=Object.assign(myCard(),{you:true});
+  const others=Object.values(f.cards||{}).sort((a,b)=>a.name.localeCompare(b.name)),vis=others.filter(c=>!c.hid),ppl=[mine,...vis].slice(0,6);
+  if(document.activeElement!==$('frName'))$('frName').value=me.name||'';
+  const hub=f.hub;$('frHubState').innerHTML=hub&&hub.ok?`<div class="frhub"><div><b>In a group</b><div class="hint" style="margin:2px 0 0">${esc(hub.url.replace(/^https?:\/\//,''))}${hub.at?' · '+(hub.err?'<span style="color:var(--bad)">'+esc(hub.err)+'</span>':'synced '+ago(hub.at)):''}</div></div><div style="display:flex;gap:6px"><button class="btn sm" type="button" data-frhub="sync">Sync</button><button class="btn sm" type="button" data-frhub="leave">Leave</button></div></div>`:'';
+  $('frHubForm').hidden=!!(hub&&hub.ok);if(!$('frUrl').value){const g=gm();if(g&&g.url)$('frUrl').value=g.url}
+  if(!vis.length){$('frTop').innerHTML=`<div class="frempty"><b>Run together, even apart</b>Share a link with a friend who uses Marathon Coach, or join a live group. You'll see each other's weekly miles, plan progress and latest runs side by side.${others.length?`<p class="hint">${others.length} hidden friend${others.length>1?'s':''} below.</p>`:''}</div>`}
+  else{const cur=mine.weeks.length-1,wk=c=>{const w=(c.weeks||[]).find(x=>x[0]===mine.weeks[cur][0]);return w||[null,0,0]},avg4=c=>{const ws=(c.weeks||[]).filter(x=>dnum(x[0])<dnum(mine.weeks[cur][0])&&dnum(x[0])>=dnum(mine.weeks[cur][0])-28);return ws.reduce((s,x)=>s+x[1],0)/4};
+    const pct=c=>c.req?R(100*c.done/c.req):null,best=fn=>Math.max(...ppl.map(fn).map(v=>v??-1));
+    const bW=best(c=>wk(c)[1]),bA=best(avg4),bP=best(pct),bS=best(c=>c.streak);const L=(v,b,txt)=>v!=null&&v===b&&b>0&&ppl.length>1?`<span class="lead">${txt}</span>`:txt;
+    const rows=ppl.map((c,i)=>{const w=wk(c);return`<tr><td><span class="dotc" style="background:${FRC[i]}"></span>${esc(c.you?'You':c.name)}<small>${c.plan.race?esc(c.plan.dist)+' · '+fd(dnum(c.plan.race),{month:'short',day:'numeric'}):''}</small></td>
+      <td>${L(w[1],bW,u.v(w[1]).toFixed(1))}${w[2]?`<small>of ${u.v(w[2]).toFixed(0)}</small>`:''}</td><td>${L(avg4(c),bA,u.v(avg4(c)).toFixed(1))}</td><td>${pct(c)==null?'–':L(pct(c),bP,pct(c)+'%')}<small>${c.req?c.done+'/'+c.req:''}</small></td><td>${L(c.streak,bS,String(c.streak??'–'))}</td></tr>`}).join('');
+    const mx=Math.max(1,...ppl.flatMap(c=>(c.weeks||[]).map(x=>x[1])));
+    const cols=mine.weeks.map(([d],j)=>`<div class="wk ${j===cur?'cur':''}" title="Week of ${fd(dnum(d),{month:'short',day:'numeric'})}">${ppl.map((c,i)=>{const w=(c.weeks||[]).find(x=>x[0]===d);const v=w?w[1]:0;return`<i style="height:${v/mx*100}%;background:${FRC[i]}" title="${esc(c.you?'You':c.name)}: ${u.v(v).toFixed(1)} ${UNIT}"></i>`}).join('')}</div>`).join('');
+    $('frTop').innerHTML=`<h3>This week</h3><table class="frt"><tr><th></th><th>${UNIT} this wk</th><th>4-wk avg</th><th>Plan done</th><th>Streak</th></tr>${rows}</table>
+      <h3>Weekly ${UNIT==='km'?'kilometres':'miles'}, last 8 weeks</h3><div class="legend">${ppl.map((c,i)=>`<span><i style="background:${FRC[i]};height:8px"></i>${esc(c.you?'You':c.name)}</span>`).join('')}</div>
+      <div class="frchart">${cols}</div><div class="fraxis">${mine.weeks.map(([d],j)=>`<span>${j%2&&j!==cur?'':fd(dnum(d),{month:'short',day:'numeric'})}</span>`).join('')}</div>`}
+  $('frCards').innerHTML=others.map(c=>{const i=ppl.indexOf(c),p=c.plan;
+    const runs=c.runs.slice(0,5).map(r=>`<div class="frrun"><span class="d">${fd(dnum(r.d),{weekday:'short',month:'short',day:'numeric'})}</span><span>${esc(r.n||'Run')}</span><span class="x">${u.d(r.mi)}<small>${r.s&&r.mi>.1?hms(r.s/u.v(r.mi))+'/'+UNIT:''}${r.hr?' · '+R(r.hr)+' bpm':''}</small></span></div>`).join('');
+    return`<div class="hcard"${c.hid?' style="opacity:.6"':''}><div class="t"><b>${i>=0?`<span class="dotc" style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:${FRC[i]}"></span>`:''}${esc(c.name)}</b><span>${c.src==='group'?'group':'link'} · ${ago(c.at)}</span></div>
+      <div class="hint" style="margin:4px 0 8px">${esc(p.name||p.dist||'')}${p.race?' · '+fd(dnum(p.race),{month:'short',day:'numeric',year:'numeric'}):''}${p.goal?' · goal '+esc(p.goal):''}${p.week&&p.of&&p.started?` · week ${p.week} of ${p.of}`:p.started===false?' · starts soon':''}</div>
+      ${c.hid?'':runs||'<p class="hint">No runs shared yet.</p>'}
+      <div class="acts" style="margin-top:8px">${c.src==='group'?`<button class="btn sm" type="button" data-frhide="${esc(c.id)}">${c.hid?'Show':'Hide'}</button>`:`<button class="btn sm" type="button" data-frdel="${esc(c.id)}">Remove</button>`}</div></div>`}).join('')}
+$('frName').addEventListener('change',()=>{frMe();const g=fr();g.me.name=$('frName').value.trim().slice(0,30);frSave(g);if(g.hub&&g.hub.ok)hubSync(true)});
+$('frMeForm').addEventListener('submit',e=>{e.preventDefault();frMe();const h=fr();h.me.name=$('frName').value.trim().slice(0,30);frSave(h);frShare()});
+$('frHubForm').addEventListener('submit',async e=>{e.preventDefault();let url=$('frUrl').value.trim().replace(/\/+$/,''),code=$('frCode').value;
+  if(url&&!/^https?:\/\//i.test(url))url='https://'+url;
+  if(!/^https:\/\/[^\s/]+\.[^\s/]+$/i.test(url)&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(url)){toast('Enter the relay address, like https://garmin-relay.yourname.workers.dev');return}
+  if(!code){toast('Enter the group code');return}
+  const me=frMe(),nm=$('frName').value.trim();if(!nm&&!me.name){toast('Add your name first (above)');$('frName').focus();return}
+  if(nm){const g=fr();g.me.name=nm.slice(0,30);frSave(g)}
+  const btn=e.submitter||$('frHubForm').querySelector('button');btn.disabled=true;btn.textContent='Joining…';
+  try{const h={url,code};await hubCall('/friends',{card:myCard(),tok:me.tok},h);const g=fr();g.hub={url,code,ok:true};frSave(g);$('frCode').value='';await hubSync(true);toast('Joined the friends group')}
+  catch(er){toast(er.message)}finally{btn.disabled=false;btn.textContent='Join group'}});
+$('v-friends').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.frdel){if(b.textContent!=='Tap to confirm'){b.textContent='Tap to confirm';return}const f=fr();delete f.cards[b.dataset.frdel];frSave(f);renderFriends()}
+  else if(b.dataset.frhide){const f=fr(),c=f.cards[b.dataset.frhide];if(c){c.hid=!c.hid;frSave(f)}renderFriends()}
+  else if(b.dataset.frhub==='sync'){b.disabled=true;await hubSync(true);toast(fr().hub?.err||'Friends updated')}
+  else if(b.dataset.frhub==='leave'){if(b.textContent!=='Tap to confirm'){b.textContent='Tap to confirm';return}
+    try{await hubCall('/friends/leave',{id:frMe().id,tok:frMe().tok})}catch(er){}
+    const g=fr();for(const [id,c] of Object.entries(g.cards||{}))if(c.src==='group')delete g.cards[id];delete g.hub;frSave(g);renderFriends();toast('Left the friends group')}});
+window.addEventListener('hashchange',frFromHash);
+function show(v){document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));scrollTo(0,0);if(v==='prog'||v==='runs'||v==='friends')render()}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(b.dataset.v==='runs'&&runView==='detail')runView='list';show(b.dataset.v)}});
 $('runSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){runView=b.dataset.s;renderRuns()}});
 $('prev').onclick=()=>{off--;render()};$('next').onclick=()=>{off++;render()};
@@ -1412,10 +1541,10 @@ $('csvBtn').onclick=async()=>{const rows=[['date','distance_'+UNIT,'time','pace'
   const txt=rows.map(r=>r.map(c=>/[",\n]/.test(String(c))?`"${String(c).replace(/"/g,'""')}"`:c).join(',')).join('\n');
   try{await navigator.clipboard.writeText(txt);toast('Copied - paste into Excel or Sheets')}catch(e){$('imp').value=txt;toast('Copy the text in the box')}};
 
-render();connect();stravaReturn();
+render();connect();stravaReturn();frFromHash();setTimeout(()=>hubSync(false),2000);
 /* pull new Strava runs automatically when the app opens (at most every 30 minutes) */
 if(!/[?&]state=mc-strava/.test(location.search)&&(gmDue()||svOn()&&Date.now()-Date.parse(st.prefs.strava_at||0)>18e5))setTimeout(()=>syncAll(true),1200);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(gmDue()||svOn()&&Date.now()-Date.parse(st.prefs.strava_at||0)>18e5))syncAll(true)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')hubSync(false);if(document.visibilityState==='visible'&&(gmDue()||svOn()&&Date.now()-Date.parse(st.prefs.strava_at||0)>18e5))syncAll(true)});
 try{if(!window.claude&&navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 }
 </script>
