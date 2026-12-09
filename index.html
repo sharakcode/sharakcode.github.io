@@ -118,8 +118,8 @@ input,select,textarea{min-height:46px;padding:10px 12px;border:1.5px solid var(-
   <div class="seg" id="runSeg"><button data-s="list" class="on">Activities</button><button data-s="add">Import / log</button></div>
   <div id="runsList"></div>
   <div id="runsAdd" hidden>
-    <h2>Import from Garmin</h2>
-    <label class="drop" id="drop"><input type="file" id="fileIn" multiple accept=".fit,.FIT,.zip,.tcx,.gpx,.csv,application/zip,application/octet-stream,application/xml,text/xml,text/csv"><b>Choose Garmin files</b><span>.FIT, .ZIP (Export Original), .TCX, .GPX, or the activities .CSV. Pick several at once. Runs, rides, walks and swims are all read.</span></label>
+    <h2>Import from Garmin or Strava</h2>
+    <label class="drop" id="drop"><input type="file" id="fileIn" multiple accept=".fit,.FIT,.zip,.tcx,.gpx,.csv,.gz,application/zip,application/gzip,application/x-gzip,application/octet-stream,application/xml,text/xml,text/csv"><b>Choose files</b><span>Garmin .FIT / .ZIP / .TCX / .GPX / .CSV, or your whole Strava archive .ZIP. Pick several at once. Runs, rides, walks and swims are all read.</span></label>
     <div class="hint" id="impStatus" style="min-height:20px;margin-top:8px"></div>
     <details class="how"><summary>How to get the files from Garmin</summary><ol>
       <li><b>One activity (phone or PC):</b> open connect.garmin.com in the browser, open the activity, tap the gear icon, then <b>Export Original</b> (a .zip with the .FIT inside, pick it here as-is) or Export to TCX/GPX.</li>
@@ -127,7 +127,12 @@ input,select,textarea{min-height:46px;padding:10px 12px;border:1.5px solid var(-
       <li><b>Your whole history:</b> Garmin account → Data Management → <b>Export Your Data</b>. Garmin emails a big .zip; pick it here and every activity inside is imported. Do this on a PC.</li>
       <li><b>Quick summary list:</b> Garmin Connect web → Activities → <b>Export CSV</b> (totals only, no charts).</li></ol>
       <p class="hint">Already-imported activities are skipped, so re-importing a folder is safe. Full charts are kept for the last 180 days; older activities keep their totals.</p></details>
-    <h2 style="margin-top:28px">Or log by hand</h2>
+    <details class="how"><summary>How to get everything from Strava (free)</summary><ol>
+      <li>On strava.com (in Safari or on a PC): profile picture → <b>Settings → My Account</b> → <b>Download or Delete Your Account</b> → <b>Get Started</b> → <b>Request Archive</b>.</li>
+      <li>Strava emails a download link, usually within a few hours. Download the .zip.</li>
+      <li>Pick that .zip here as-is. Every activity comes in with heart rate, pace and elevation charts; anything without a file is imported from Strava's summary list.</li>
+      <li><b>One activity:</b> on strava.com open it → <b>⋯</b> → <b>Export Original</b>, then pick that file here.</li></ol>
+      <p class="hint">Runs you already have (from Garmin or a past import) are recognised and skipped. A large archive is easiest on a PC: import there, then use Settings → Download backup and restore it on your phone.</p></details>    <h2 style="margin-top:28px">Or log by hand</h2>
     <form class="f" id="logForm">
       <label>Date<input type="date" id="fDate" required></label>
       <label>Counts for<select id="fFor"></select></label>
@@ -225,7 +230,8 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   </div>
   <div class="acts"><button class="btn" id="syncBtn" type="button">Sync now</button></div>
   <div class="hint" id="syncInfo" style="margin-top:8px"></div>
-  <details class="how" id="stravaSetup"><summary>Connect Strava (one-time, about 2 minutes)</summary><ol>
+  <details class="how" id="stravaSetup"><summary>Connect Strava live (needs a Strava subscription)</summary>
+    <p class="hint" style="margin:0 0 6px">Since 2026 Strava only lets subscribers create API apps. <b>No subscription?</b> Use the free route: request your Strava archive and import it in <b>Runs → Import / log</b>.</p><ol>
     <li>On a computer or phone browser, open <b>strava.com/settings/api</b> and create an app. Any name and website work. Set <b>Authorization Callback Domain</b> to <b id="cbDomain">sharakcode.github.io</b>.</li>
     <li>Copy the <b>Client ID</b> and <b>Client Secret</b> into the boxes below and tap <b>Connect to Strava</b>. Approve on Strava, and you come straight back here.</li>
     <li>After that, new Strava activities (with pace, heart rate and elevation) come in automatically whenever you open the app.</li></ol>
@@ -238,8 +244,8 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <details class="how" id="garminHow"><summary>Get Garmin runs in automatically</summary><ol>
     <li>Garmin does not let websites connect directly, so the easy route is <b>Garmin → Strava → here</b>.</li>
     <li>In the <b>Garmin Connect</b> app: <b>More (☰) → Settings → Connected Apps</b> (older versions: Partner apps) → <b>Strava</b> → Connect. Every watch activity then goes to Strava within a minute.</li>
-    <li>Connect Strava above, and those runs, with heart rate and pace, arrive here on their own.</li>
-    <li>No Strava? Use <b>Runs → Import / log</b> to load Garmin .FIT/.ZIP files instead.</li></ol></details>
+    <li>With a Strava subscription, connect Strava above and those runs arrive here on their own.</li>
+    <li>Free: use <b>Runs → Import / log</b> with Garmin .FIT/.ZIP files or your Strava archive .ZIP, or log runs by hand.</li></ol></details>
   <h2 style="margin-top:28px">You</h2>
   <form class="f" id="prefForm">
     <label>Units<select id="sUnit"><option value="mi">miles</option><option value="km">km</option></select></label>
@@ -917,7 +923,36 @@ async function unzip(buf){const dv=new DataView(buf),n=buf.byteLength;let e=-1;f
 function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
   if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
   if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
+/* ================= Strava "Request your archive" export ================= */
+const gunzip=async buf=>{if(typeof DecompressionStream==='undefined')throw Error('this browser cannot unpack .gz - update iOS/Safari');
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()};
+async function actFromFile(name,buf){let lo=name.toLowerCase();if(lo.endsWith('.gz')){buf=await gunzip(buf);lo=lo.slice(0,-3)}
+  if(lo.endsWith('.fit'))return fitActivity(buf,name);
+  if(lo.endsWith('.tcx')||lo.endsWith('.gpx'))return parseXMLRun(new TextDecoder().decode(buf).trim(),name);throw Error('unsupported file type')}
+const MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+function stravaDate(s){s=String(s||'').trim();let m=s.match(/^([A-Za-z]{3})\w* (\d{1,2}),? (\d{4}),? (\d{1,2}):(\d\d)(?::(\d\d))? ?([AP]M)?/i),Y,Mo,D,h,mi,se;
+  if(m){Y=+m[3];Mo=MON[m[1].toLowerCase()];D=+m[2];h=+m[4]%12+(/pm/i.test(m[7]||'')?12:0);if(!m[7])h=+m[4];mi=+m[5];se=+(m[6]||0)}
+  else if(m=s.match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)(?::(\d\d))?/)){Y=+m[1];Mo=+m[2]-1;D=+m[3];h=+m[4];mi=+m[5];se=+(m[6]||0)}
+  else if(m=s.match(/^(\d{1,2}) ([A-Za-z]{3})\w* (\d{4}),? (\d{1,2}):(\d\d)(?::(\d\d))?/)){Y=+m[3];Mo=MON[m[2].toLowerCase()];D=+m[1];h=+m[4];mi=+m[5];se=+(m[6]||0)}
+  if(Y==null||Mo==null)return null;return localDate(Date.UTC(Y,Mo,D,h,mi,se))}/* archive times are UTC -> your local day */
+const isStravaCSV=H=>H.includes('activity id')&&H.includes('activity date');
+async function importStrava(rows,ents,stat){const H=rows[0].map(h=>h.trim().toLowerCase()),idx=n=>H.reduce((a,h,i)=>h===n?a.concat(i):a,[]);
+  const get=(r,n,k=0)=>{const i=idx(n)[k];const v=i!=null?r[i]:null;return v!=null&&String(v).trim()!==''?String(v).trim():null},nm=v=>{const f=parseFloat(String(v||'').replace(/,/g,''));return isFinite(f)?f:null};
+  const files={};for(const e of ents||[])files[e.name.toLowerCase().replace(/^.*?(activities\/)/,'$1')]=e;
+  const c={ok:0,dup:0,bad:0,charts:0},errs=[],body=rows.slice(1);let n=0;
+  for(const r of body){n++;if(n%10===0)stat.textContent=`Strava archive: ${n} of ${body.length}… (${c.ok} imported)`;
+    try{const type=get(r,'activity type')||'Run',sp=sportOf(type),name=get(r,'activity name')||SPNAME[sp],date=stravaDate(get(r,'activity date'));if(!date)throw Error('no date');
+      const fn=(get(r,'filename')||'').toLowerCase(),ent=fn&&files[fn.replace(/^.*?(activities\/)/,'$1')];let res=null;
+      if(ent){try{const{a,s}=await actFromFile(fn,await ent.data());a.name=name;a.sport=sp==='other'?a.sport:sp;a.run=a.sport==='run';res=await saveActivity(a,s,'gps');if(s&&res!=='dup')c.charts++}catch(e){res=null}}
+      if(res==null){const ds=idx('distance'),d1=nm(r[ds[0]]),d2=ds.length>1?nm(r[ds[1]]):null,meters=d2!=null&&d2>0?d2:d1!=null?d1*1000:0;
+        const secs=nm(get(r,'moving time'))||nm(get(r,'elapsed time'));
+        const a={id:get(r,'activity id'),name,sport:sp,run:sp==='run',date,meters,seconds:secs,hr:nm(get(r,'average heart rate')),hrMax:nm(get(r,'max heart rate')),elev:nm(get(r,'elevation gain')),cad:sp==='run'&&nm(get(r,'average cadence'))?nm(get(r,'average cadence'))*(nm(get(r,'average cadence'))<120?2:1):null};
+        res=await saveActivity(a,null,'strava')}
+      res==='dup'?c.dup++:res==='bad'?c.bad++:c.ok++}
+    catch(e){c.bad++;if(errs.length<3)errs.push(`row ${n}: ${e.message}`)}}
+  return{c,errs}}
 async function importCSV(text){const rows=parseCSV(text.replace(/^﻿/,''));if(rows.length<2)throw Error('empty CSV');const H=rows[0].map(h=>h.trim().toLowerCase()),col=(r,...ns)=>{for(const n of ns){const i=H.indexOf(n);if(i>=0&&r[i]&&r[i].trim()!=='--')return r[i].trim()}return null};
+  if(isStravaCSV(H)){const{c}=await importStrava(rows,null,$('impStatus'));return{ok:c.ok,dup:c.dup}}
   if(!H.includes('date')||!H.includes('distance'))throw Error('not a Garmin activities CSV (needs Date and Distance columns)');let ok=0,dup=0;
   for(const r of rows.slice(1)){const date=(col(r,'date')||'').slice(0,10);if(!/^\d{4}-\d\d-\d\d$/.test(date))continue;const dist=parseFloat((col(r,'distance')||'0').replace(/,/g,''));
     const tm=col(r,'moving time','time');let secs=null;try{secs=tm?parseHMS(tm.replace(/\.\d+$/,'')):null}catch(e){}
@@ -929,8 +964,12 @@ async function importCSV(text){const rows=parseCSV(text.replace(/^﻿/,''));if(r
 /* ================= file import router ================= */
 async function importFiles(files){const stat=$('impStatus'),c={ok:0,dup:0,bad:0},errs=[];let seen=0;
   const one=async(name,getBuf,getText)=>{const lo=name.toLowerCase();seen++;if(seen%5===0)stat.textContent=`Reading ${seen}… (${c.ok} imported)`;
-    try{if(lo.endsWith('.fit')){const{a,s}=fitActivity(await getBuf(),name);(await saveActivity(a,s,'gps'))==='dup'?c.dup++:c.ok++}
-      else if(lo.endsWith('.zip')){for(const e of await unzip(await getBuf()))if(/\.(fit|zip|tcx|gpx)$/i.test(e.name))await one(e.name.split('/').pop(),e.data,async()=>new TextDecoder().decode(await e.data()))}
+    try{if(/\.(fit|tcx|gpx)\.gz$/.test(lo)){const{a,s}=await actFromFile(name,await getBuf());(await saveActivity(a,s,'gps'))==='dup'?c.dup++:c.ok++}
+      else if(lo.endsWith('.fit')){const{a,s}=fitActivity(await getBuf(),name);(await saveActivity(a,s,'gps'))==='dup'?c.dup++:c.ok++}
+      else if(lo.endsWith('.zip')){const ents=await unzip(await getBuf()),sc=ents.find(e=>/(^|\/)activities\.csv$/i.test(e.name));
+        if(sc){stat.textContent='Reading your Strava archive…';const rows=parseCSV(new TextDecoder().decode(await sc.data()).replace(/^﻿/,''));
+          if(rows.length>1&&isStravaCSV(rows[0].map(h=>h.trim().toLowerCase()))){const r=await importStrava(rows,ents,stat);c.ok+=r.c.ok;c.dup+=r.c.dup;c.bad+=r.c.bad;errs.push(...r.errs.slice(0,3-errs.length));return}}
+        for(const e of ents)if(/\.(fit|zip|tcx|gpx)(\.gz)?$/i.test(e.name))await one(e.name.split('/').pop(),e.data,async()=>new TextDecoder().decode(await e.data()))}
       else if(lo.endsWith('.tcx')||lo.endsWith('.gpx')){const{a,s}=parseXMLRun(await getText(),name);(await saveActivity(a,s,'gps'))==='dup'?c.dup++:c.ok++}
       else if(lo.endsWith('.csv')){const r=await importCSV(await getText());c.ok+=r.ok;c.dup+=r.dup}
       else if(lo.endsWith('.kml'))throw Error('KML has no times - export Original, TCX or GPX instead');
