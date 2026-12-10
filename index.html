@@ -141,6 +141,7 @@ input,select,textarea{min-height:46px;padding:10px 12px;border:1.5px solid var(-
       <div class="full"><label style="margin-bottom:4px">Effort (RPE) <span class="hint">5 = steady, 8 = hard</span></label><div class="rpe" id="fRpe"></div></div>
       <label>Type<select id="fType"><option value="auto">Auto</option><option>easy</option><option>long</option><option>quality</option><option>race</option><option value="cross">cross-training</option></select></label>
       <label>Avg heart rate<input id="fHr" inputmode="numeric" placeholder="optional"></label>
+      <label><span id="fElevL">Elevation gain (ft)</span><input id="fElev" inputmode="numeric" placeholder="optional"></label>
       <label class="full">How did it feel? <span class="hint">the coach reads this</span><input id="fNotes" placeholder="Felt strong · right calf tight · too hot · bonked at mile 10"></label>
       <p class="hint full" style="margin:0">Distance or time is enough. Time: h:mm:ss, mm:ss or minutes. Log races as "race" to update your predicted finish.</p>
       <button class="btn pri full" type="submit">Save run</button>
@@ -238,6 +239,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
     <h3 class="full" id="pfH" style="margin:0">New plan</h3>
     <label class="full">Name<input id="pName" placeholder="Spring half"></label>
     <label>Race<select id="pDist"><option value="marathon">Marathon</option><option value="half">Half marathon</option><option value="tenk">10K</option></select></label>
+    <label>Program style<select id="pStyle"><option value="standard">Standard - flexible run days</option><option value="novice">Novice - gentler, Novice 1 style</option><option value="three">3 runs + cross-training, Marathon 3 style</option></select></label>
     <label>Goal time<input id="pGoal" placeholder="4:30:00"></label>
     <label>Race date<input type="date" id="pRace"></label>
     <label>Training starts<input type="date" id="pStart"></label>
@@ -249,6 +251,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
     <label>Hard workout day<select id="pQ"></select></label>
     <label class="full">Extra easy days<select id="pX"><option value="0">Part of the plan - count toward the week</option><option value="1">Optional - skip in busy weeks, no penalty</option></select></label>
     <p class="hint full" style="margin:-4px 0 0" id="pDaysHint"></p>
+    <div class="full" id="pAdvice"></div>
     <div class="acts full" style="margin:0"><button class="btn pri grow" type="submit">Save plan</button><button class="btn" type="button" id="pCancel">Cancel</button><button class="btn" type="button" id="pDel" hidden>Delete</button></div>
   </form>
   <h2 style="margin-top:28px">Your data</h2>
@@ -336,6 +339,7 @@ nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2
       <label><span>Pace (/<span class="uL">mi</span>)</span><input id="shPace" inputmode="numeric" placeholder="m:ss"></label>
       <label>Avg heart rate<input id="shHr" inputmode="numeric" placeholder="bpm"></label>
       <label>Max heart rate<input id="shHrMax" inputmode="numeric" placeholder="bpm"></label>
+      <label><span id="shElevL">Elevation gain (ft)</span><input id="shElev" inputmode="numeric" placeholder="optional"></label>
       <div class="full"><label style="margin-bottom:4px">Effort (RPE) <span class="hint">1 = very easy, 10 = all-out</span></label><div class="rpe" id="shRpe"></div></div>
       <label class="full">How did it feel? <span class="hint">the coach reads this</span><textarea id="shNotes" rows="2" placeholder="Felt strong · right calf tight · too hot · bonked at mile 10"></textarea></label>
     </div>
@@ -475,9 +479,9 @@ const u={d:(mi,dec=1)=>`${(UNIT==='km'?mi*KM:mi).toFixed(dec)} ${UNIT}`,v:mi=>UN
 
 /* ================= plan generator ================= */
 const DIST={
-  marathon:{label:"Marathon",mi:MAR,peak:20,taper:[.6,.4],defW:18,minW:8,maxBuild:15,start:6,tune:{kind:'tune',mi:13.1,label:'Half-marathon tune-up',min:10},peakWarn:16,qMax:8,raceWeekQ:4},
-  half:{label:"Half marathon",mi:13.1094,peak:12,taper:[.65],defW:12,minW:6,maxBuild:10,start:4,tune:{kind:'tune',mi:6.2,label:'10K tune-up',min:7},peakWarn:10,qMax:7,raceWeekQ:3},
-  tenk:{label:"10K",mi:6.2137,peak:8,taper:[.7],defW:8,minW:4,maxBuild:7,start:3,tune:{kind:'tune',mi:3.1,label:'5K time trial',min:5},peakWarn:6,qMax:6,raceWeekQ:3}};
+  marathon:{label:"Marathon",mi:MAR,rec:18,peak:20,taper:[.6,.4],defW:18,minW:8,maxBuild:15,start:6,tune:{kind:'tune',mi:13.1,label:'Half-marathon tune-up',min:10},peakWarn:16,qMax:8,raceWeekQ:4},
+  half:{label:"Half marathon",mi:13.1094,rec:12,peak:12,taper:[.65],defW:12,minW:6,maxBuild:10,start:4,tune:{kind:'tune',mi:6.2,label:'10K tune-up',min:7},peakWarn:10,qMax:7,raceWeekQ:3},
+  tenk:{label:"10K",mi:6.2137,rec:8,peak:8,taper:[.7],defW:8,minW:4,maxBuild:7,start:3,tune:{kind:'tune',mi:3.1,label:'5K time trial',min:5},peakWarn:6,qMax:6,raceWeekQ:3}};
 const QUAL=new Set(["tempo","intervals","mp"]);
 const TITLE={easy:"Easy run",strides:"Easy + strides",tempo:"Tempo run",intervals:"Intervals",mp:"Race-pace run",long:"Long run",tune:"Tune-up",race:"RACE",shakeout:"Shakeout"};
 const DEFDAYS={Q:"Tue",M:"Thu",O:"Sat",L:"Sun"};
@@ -495,7 +499,7 @@ function genPlan(P){
   const D=DIST[P.distance]||DIST.marathon,race=dnum(P.race_date),rm=monday(race),days=Object.assign({},DEFDAYS,P.days||{});
   /* begin = the real first training day; weeks still run Mon-Sun, but nothing is scheduled before begin */
   const begin=dnum(P.start_date||P.race_date);
-  let start=monday(begin),n=(rm-start)/7+1,warn=[];
+  let start=monday(begin),n=(rm-start)/7+1,warn=[];const n0=n;
   if(n<3){n=3;start=rm-14}
   if(n<D.minW)warn.push(`Only ${n} weeks to race day. ${D.minW}+ weeks is the safe minimum for a ${D.label.toLowerCase()} - expect a shortened build and keep the goal modest.`);
   const taperN=D.taper.length,B=Math.max(1,n-taperN-1),busy=P.busy_until?dnum(P.busy_until):-1e9;
@@ -515,31 +519,47 @@ function genPlan(P){
   L.push({race:true,ph:'Race week'});
   /* tune-up: step-back week nearest 60% of build whose previous long is big enough */
   let tuneAt=-1,best=1e9;L.forEach((w,i)=>{if(w.step&&i>0&&L[i-1].L>=D.tune.min){const dd=Math.abs(i-(base+.6*Bp));if(dd<best){best=dd;tuneAt=i}}});
-  const qD=l=>clamp(R(l*.33+1.5),3,D.qMax),mD=l=>clamp(R(l*.3+1.5),3,D.qMax),oD=l=>clamp(R(l*.22+1.5),3,5);
+  const three=P.style==='three',novice=P.style==='novice',qCap=novice?6:D.qMax;
+  const qD=l=>clamp(R(l*.33+1.5),3,qCap),mD=l=>clamp(R(l*.3+1.5),3,qCap),oD=l=>clamp(R(l*.22+1.5),3,5);
   let qi=0;
   const RD=runDays(P),DI=d=>DN.indexOf(d),dayOf={Q:RD.Q,M:RD.M,L:RD.L},xOpt=RD.xOpt;
   for(let i=0;i<n;i++){const mon=start+7*i,w=L[i],wos=[],at=s=>mon+(s[0]==='X'?+s.slice(1):DI(dayOf[s]));
     const add=(slot,kind,miles,extra={},opt)=>{const date=slot==='R'?race:at(slot);if(slot!=='R'&&(w.race&&date>=race||date<begin))return;
       wos.push({id:iso(date)+':'+slot,date,slot,kind,miles,extra,optional:slot[0]==='X'?(opt??xOpt):false,week:i+1,adj:[]})};
     /* extra easy days: the day after the long run is a short recovery run */
-    const addX=(mi,opt)=>RD.X.forEach(d=>{const di=DI(d),afterLong=(di-DI(RD.L)+7)%7===1;
+    const addX=(mi,opt)=>three?0:RD.X.forEach(d=>{const di=DI(d),afterLong=(di-DI(RD.L)+7)%7===1;
       if(w.race&&mon+di>=race-1)return;add('X'+di,'easy',w.race?3:afterLong?Math.min(3,mi):mi,{},opt)});
     const isBusy=mon<=busy;let ph=w.ph;
     if(w.race){add('Q','strides',D.raceWeekQ);add('M','shakeout',3);addX(3,true);add('R','race',D.mi)}
     else if(w.taper){const ti=i-(n-1-taperN),pk=L[n-2-taperN]?.L||peak;const q=R(qD(pk)*(ti===0?.8:.65)),m=R(mD(pk)*(ti===0?.8:.6));
-      add('Q',ti===0?'intervals':'tempo',q,ti===0?{reps:P.distance==='tenk'?'5 x 1 km':'5 x 800 m'}:{work:clamp(R(q*.5),2,4)});add('M','mp',m,{work:clamp(R(m*.5),2,4)});addX(3);add('L','long',w.L)}
+      add('Q',three?'easy':novice?'strides':ti===0?'intervals':'tempo',q,ti===0?{reps:P.distance==='tenk'?'5 x 1 km':'5 x 800 m'}:{work:clamp(R(q*.5),2,4)});add('M','mp',m,{work:clamp(R(m*.5),2,4)});addX(3);add('L','long',w.L)}
     else if(isBusy){ph='Busy - maintain';add('Q','easy',3);add('M','easy',3);addX(3,true);add('L','long',w.L)}
     else{const q=qD(w.L),m=mD(w.L),o=oD(w.L);
       if(w.step){add('Q','easy',Math.max(3,q-1));add('M','mp',Math.max(3,m-1),{work:clamp(R((m-1)*.55),2,4)});addX(Math.max(3,o-1),i===tuneAt?true:undefined)}
       else if(w.ph==='Base'||w.f<.2){add('Q','strides',q);add('M','easy',m);addX(o)}
       else{const late=w.f>=.5;qi++;
-        if(qi%2)add('Q','tempo',q,{work:clamp(R(q*.55),2,5)});
-        else add('Q','intervals',q,{reps:late?(P.distance==='tenk'?'5 x 1 km':qi%4===0?'4 x 1 mile':'6 x 800 m'):(qi%4===0?'5 x 800 m':'6 x 400 m')});
-        add('M','mp',m,{work:clamp(R(m*.6),2,6)});addX(o)}
+        if(three){add('Q','easy',q);add('M',qi%2?'tempo':'mp',m,{work:clamp(R(m*.55),2,6)})}
+        else{if(novice)add('Q','strides',q);else if(qi%2)add('Q','tempo',q,{work:clamp(R(q*.55),2,5)});
+          else add('Q','intervals',q,{reps:late?(P.distance==='tenk'?'5 x 1 km':qi%4===0?'4 x 1 mile':'6 x 800 m'):(qi%4===0?'5 x 800 m':'6 x 400 m')});
+          add('M','mp',m,{work:clamp(R(m*.6),2,6)})}
+        addX(o)}
       if(i===tuneAt)add('L','tune',P.distance==='marathon'?13.1:D.tune.mi+2,{race_mi:D.tune.mi,label:D.tune.label});
       else add('L','long',w.L,P.distance==='marathon'&&w.L>=15&&w.L<peak&&!w.step?{mp_finish:w.L>=17?3:2}:{})}
     wos.sort((a,b)=>a.date-b.date);weeks.push({no:i+1,mon,sun:mon+6,phase:ph,wos})}
-  return{weeks,start,begin:Math.max(begin,start),n,race,peak,warn,D,taperFrom:weeks[Math.max(0,n-1-taperN)].mon}}
+  /* short-plan warnings and recommendations */
+  const tips=[],RDn=RD.all.length,recStart=iso(rm-7*(D.rec-1));
+  if(P.distance==='marathon'&&n0<12)warn.push(`Only ${n0} weeks to race day. Under 12 weeks is too short to train a marathon safely - injury risk climbs and the long run cannot reach ${u.d(D.peak,0)}. Consider a half marathon, a later race, or a 10K first.`);
+  else if(n0<D.rec)warn.push(`Only ${n0} weeks to race day. A ${D.label.toLowerCase()} needs about ${D.rec} weeks for a safe build. Expect a shorter build and a modest goal.`);
+  const recOK=dnum(recStart)>=localToday(),recTxt=fd(dnum(recStart),{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+  if(n0>=D.rec&&n0<D.rec+4&&S<6)tips.push(`Your longest recent run is ${u.d(S,0)}. With ${n0} weeks the build is tight${recOK?` - starting on ${recTxt} would give more room`:''}.`);
+  else if(n0<D.rec&&n0>=D.minW)tips.push(recOK?`Recommended start for a ${D.label.toLowerCase()}: ${recTxt} (${D.rec} weeks out). Starting then gives a calmer build.`:`A ${D.label.toLowerCase()} normally needs ${D.rec} weeks, and the recommended start for this race date has already passed. Consider a later race date.`);
+  if(G_peakLow(peak,D))warn.push(`The plan peaks at ${u.d(peak,0)}. For a ${D.label.toLowerCase()}, ${D.peakWarn}+ miles is the usual target. Pick a more modest goal or a later race.`);
+  if(three&&RDn!==3)tips.push('The 3-run style schedules exactly 3 run days. Extra days you picked are not scheduled - choose 3 and do cross-training on the others.');
+  if(!three&&!novice&&RDn<=3)tips.push('With only 3 run days, the 3 runs + cross-training style (Marathon 3 style) fits better.');
+  if(novice&&n0>=D.rec&&S>=6)tips.push('You have enough time and base for the Standard style, which builds more quality work toward the same peak.');
+  if(!novice&&!three&&(S<6||n0<D.rec))tips.push('If your base is light (longest recent run under 6 miles) or time is short, the Novice style is the gentler choice.');
+  return{weeks,start,begin:Math.max(begin,start),n,race,peak,warn,tips,D,taperFrom:weeks[Math.max(0,n-1-taperN)].mon}}
+const G_peakLow=(pk,D)=>pk<D.peakWarn;
 
 /* ================= coach engine (plan + logs -> adapted plan) ================= */
 function zonesFor(P){const D=DIST[P.distance]||DIST.marathon,g=parseHMS(P.goal_time),mt=g*(MAR/D.mi)**1.06,mp=mt/MAR,rp=g/D.mi;
@@ -1143,7 +1163,7 @@ function render(){
   $('wkT').innerHTML=`<b class="cd">Week ${wk.no} of ${C.n} · ${esc(wk.phase)}</b>${fd(wk.mon,{month:'short',day:'numeric'})} - ${fd(wk.sun,{month:'short',day:'numeric'})} · ${u.d(d)} of ${u.d(p)}${o?' (+'+u.d(o)+' opt.)':''}${pbar(d,p)}`;
   $('wkList').innerHTML=wk.wos.length?wk.wos.map(rowHTML).join(''):emptyWk();
   const cw=C.wIdx(C.today);
-  $('planWarn').innerHTML=C.G.warn.map(w=>`<div class="warnbox">${esc(w)}</div>`).join('');
+  $('planWarn').innerHTML=C.G.warn.map(w=>`<div class="warnbox">${esc(w)}</div>`).join('')+C.G.tips.map(t=>`<div class="hint" style="margin:0 0 10px">Tip: ${esc(t)}</div>`).join('');
   $('planList').innerHTML=C.weeks.map((wk,i)=>{const[p,o,d]=C.totals(wk);return `<details class="wk ${i===cw?'cur':''} ${wk.sun<C.today?'past':''}" ${i===cw?'open':''}><summary><div class="wkh"><b class="cd">Week ${wk.no}${i===cw?' <span class="chip c-today">This week</span>':''}</b><small>${esc(wk.phase)}</small></div><span><b class="num">${u.v(p).toFixed(0)}</b> ${UNIT}<br>${fd(wk.mon,{month:'short',day:'numeric'})}</span>${pbar(d,p)}</summary><div class="list">${wk.wos.length?wk.wos.map(rowHTML).join(''):emptyWk()}</div></details>`}).join('');
   renderRuns();renderProg();renderSettings();renderFriends()}
 
@@ -1170,7 +1190,7 @@ function renderNotes(){const ns=st.notes.slice(-6).reverse();
 function renderRuns(){
   $('runSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.s===runView||(runView==='detail'&&b.dataset.s==='list')));
   $('runsList').hidden=runView!=='list';$('runsAdd').hidden=runView!=='add';$('runDetail').hidden=runView!=='detail';
-  $('fDistL').textContent=`Distance (${UNIT})`;fillFor();
+  $('fDistL').textContent=`Distance (${UNIT})`;$('fElevL').textContent=`Elevation gain (${elevUnit()})`;fillFor();
   const mm=matched();
   $('runsList').innerHTML=st.logs.length?st.logs.slice().reverse().map(l=>{const w=mm[l.id],src=l.ext_id?l.ext_id.split(':')[0]:'';
     return `<button class="act" data-open="${esc(l.id)}"><div class="ic">${{run:'RUN',ride:'RIDE',walk:'WALK',swim:'SWIM',other:'GYM'}[l.sport||(l.type==='cross'?'other':'run')]}</div>
@@ -1298,13 +1318,22 @@ function renderSettings(){const plans=plansAll();
   $('syncInfo').textContent=$('syncInfo').textContent||(st.prefs.strava_at?`Last synced ${new Date(st.prefs.strava_at).toLocaleString()}`:'Not synced yet.');renderSvc()}
 function fillPlanForm(id){const plans=plansAll(),p=id?plans[id]:{name:'',distance:'half',race_date:'',start_date:'',goal_time:'2:00:00',current_long:'',busy_until:'',days:DEFDAYS};editing=id;
   $('planForm').hidden=false;$('pfH').textContent=id?'Edit plan':'New plan';$('pDel').hidden=!id||Object.keys(plans).length<2;
-  $('pName').value=p.name||'';$('pDist').value=p.distance;$('pGoal').value=p.goal_time||'';$('pRace').value=p.race_date||'';$('pStart').value=id?(p.start_date||''):'';
+  $('pName').value=p.name||'';$('pDist').value=p.distance;$('pStyle').value=p.style||'standard';$('pGoal').value=p.goal_time||'';$('pRace').value=p.race_date||'';$('pStart').value=id?(p.start_date||''):'';
   const rec=Math.max(0,...st.logs.filter(l=>l.type!=='cross'&&dnum(l.date)>=localToday()-21).map(l=>l.miles));
   $('pLong').value=p.current_long?u.v(p.current_long).toFixed(0):rec?u.v(rec).toFixed(0):'';$('pBusy').value=p.busy_until||'';
   const RD=runDays(p);$('pDays').innerHTML=DN.map(d=>`<button type="button" data-day="${d}" class="${RD.all.includes(d)?'on':''}" aria-pressed="${RD.all.includes(d)}">${d}</button>`).join('');
   $('pX').value=Array.isArray(p.run_days)?(p.extra_optional?'1':'0'):'1';syncDaySelects(RD.L,RD.Q);
-  $('planForm').scrollIntoView({behavior:'smooth',block:'start'})}
+  $('planForm').scrollIntoView({behavior:'smooth',block:'start'});planAdvice()}
 const pickedDays=()=>[...document.querySelectorAll('#pDays button.on')].map(b=>b.dataset.day);
+/* live check while planning: warnings and recommendations for the plan you are typing (nothing is saved) */
+function draftPlan(){const dist=$('pDist').value,D=DIST[dist],today=localToday();let race=$('pRace').value,start=$('pStart').value;
+  if(!race&&!start)return null;if(!start)start=iso(today);if(!race)race=iso(monday(dnum(start))+7*(D.defW-1)+5);
+  if(dnum(race)<=dnum(start))return{error:'The race must be after the start date.'};
+  return{distance:dist,race_date:race,start_date:start,goal_time:$('pGoal').value.trim()||'4:30:00',current_long:$('pLong').value?+u.toMi($('pLong').value).toFixed(1):D.start,busy_until:$('pBusy').value||null,style:$('pStyle').value,run_days:pickedDays(),days:{Q:$('pQ').value,L:$('pL').value}}}
+function planAdvice(){const box=$('pAdvice');if(!box)return;const d=draftPlan();
+  if(!d){box.innerHTML='';return}if(d.error){box.innerHTML=`<div class="warnbox">${esc(d.error)}</div>`;return}
+  try{const g=genPlan(d);box.innerHTML=g.warn.map(w=>`<div class="warnbox">${esc(w)}</div>`).join('')+g.tips.map(t=>`<div class="hint" style="margin:0 0 6px">Tip: ${esc(t)}</div>`).join('')+`<div class="hint">Preview: ${g.n} weeks, peak long run ${u.d(g.peak,0)}.</div>`}catch(e){box.innerHTML=''}}
+$('planForm').addEventListener('input',planAdvice);$('planForm').addEventListener('click',()=>setTimeout(planAdvice,0));
 function syncDaySelects(L,Q){const ds=pickedDays();L=L||$('pL').value;Q=Q||$('pQ').value;
   document.querySelectorAll('#pDays button').forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('on')));
   const opts=ds.map(d=>`<option>${d}</option>`).join('');$('pL').innerHTML=opts;$('pQ').innerHTML=opts;
@@ -1316,6 +1345,10 @@ $('pAll').onclick=()=>{document.querySelectorAll('#pDays button').forEach(b=>b.c
 function fillFor(){if(!C)return;const d=$('fDate').value?dnum($('fDate').value):C.today,wk=C.weeks[C.wIdx(d)],v=$('fFor').value;
   $('fFor').innerHTML='<option value="">Auto-match</option>'+wk.wos.map(w=>`<option value="${iso(w.date)}">${fd(w.date,{weekday:'short',day:'numeric'})} · ${esc(C.title(w))}</option>`).join('');$('fFor').value=v}
 
+/* ---- elevation: stored in metres, shown in feet (miles) or metres (km) ---- */
+const elevUnit=()=>UNIT==='km'?'m':'ft';
+const elevIn=v=>{const t=String(v||'').replace(',','.').trim();if(!t)return null;const x=+t;if(!isFinite(x)||x<0)throw Error('elevation should be a number');return R(UNIT==='km'?x:x/3.281)};
+const elevOut=m=>m==null?'':String(R(UNIT==='km'?m:m*3.281));
 /* ================= events ================= */
 let rpe=5;$('fRpe').innerHTML=Array.from({length:10},(_,i)=>`<button type="button" data-r="${i+1}">${i+1}</button>`).join('');
 const setR=v=>{rpe=v;document.querySelectorAll('#fRpe button').forEach(b=>b.classList.toggle('on',+b.dataset.r===v))};setR(5);
@@ -1440,8 +1473,8 @@ $('logForm').addEventListener('submit',async e=>{e.preventDefault();
     if($('fDist').value.trim()){miles=u.toMi($('fDist').value.replace(',','.'));if(!(miles>0))throw Error('distance must be a number')}
     else if(secs)miles=secs/(C.Z.E[0]+C.Z.E[1])*2;else throw Error('enter a distance or a time');
     const hr=+$('fHr').value||null,id=newId();
-    await put('log-'+id,{id,date,miles:+miles.toFixed(2),seconds:secs,rpe,type:$('fType').value,notes:$('fNotes').value.trim(),for_date:$('fFor').value||null,hr_avg:hr});
-    ['fDist','fTime','fNotes','fHr','fFor'].forEach(k=>$(k).value='');$('fType').value='auto';toast(`Saved ${u.d(miles)}. Plan updated.`)}
+    await put('log-'+id,{id,date,miles:+miles.toFixed(2),seconds:secs,rpe,type:$('fType').value,notes:$('fNotes').value.trim(),for_date:$('fFor').value||null,hr_avg:hr,elev:elevIn($('fElev').value)});
+    ['fDist','fTime','fNotes','fHr','fFor','fElev'].forEach(k=>$(k).value='');$('fType').value='auto';toast(`Saved ${u.d(miles)}. Plan updated.`)}
   catch(err){toast("Couldn't save: "+err.message)}});
 /* ---- log / edit a run: actual distance, time or pace, HR, effort, comments ---- */
 let shCtx=null,shR=null,shLast=null;
@@ -1459,7 +1492,7 @@ function openSheet(w,l){if(!w&&!l)return;shCtx={w,l};shLast=null;const date=l?dn
   const fmt=v=>String(+v.toFixed(2));$('shDist').value=fmt(u.v(l?l.miles:(w.kind==='tune'?w.extra.race_mi+2:w.miles)));
   $('shTime').value=l&&l.seconds?hms(l.seconds):'';$('shPace').value=l&&l.seconds&&l.miles?u.pn(l.seconds/l.miles):'';
   $('shHr').value=l&&l.hr_avg||'';$('shHrMax').value=l&&l.hr_max||'';$('shNotes').value=l&&l.notes||'';shSetR(l&&l.rpe||null);
-  $('shDel').hidden=!l;$('shDel').textContent='Delete';
+  $('shDel').hidden=!l;$('shDel').textContent='Delete';$('shElev').value=elevOut(l&&l.elev);$('shElevL').textContent=`Elevation gain (${elevUnit()})`;
   const b=w?u.v(w.miles):null;$('shQuick').innerHTML=b?[[b-1,'-1'],[b,'As planned'],[b+1,'+1'],[b+2,'+2']].filter(([v])=>v>0).map(([v,lab])=>`<button type="button" data-qd="${fmt(v)}" class="${fmt(v)===$('shDist').value?'on':''}">${lab==='As planned'?lab+' '+fmt(v):lab+' → '+fmt(v)}</button>`).join(''):'';
   document.querySelectorAll('.uL').forEach(e=>e.textContent=UNIT);$('sheet').showModal()}
 $('shCancel').onclick=()=>$('sheet').close();
@@ -1471,7 +1504,7 @@ $('shForm').addEventListener('submit',async e=>{e.preventDefault();
     let secs=$('shTime').value.trim()?parseHMS($('shTime').value):null;if(!secs&&$('shPace').value.trim())secs=R(parsePace($('shPace').value)*dU);
     const hr=+$('shHr').value||null,hm=+$('shHrMax').value||null;if(hr&&(hr<60||hr>230)||hm&&(hm<60||hm>240))throw Error('heart rate looks off');
     const{w,l}=shCtx,rec=l?Object.assign({},l):{id:newId(),date:iso(Math.min(w.date,C.today)),for_date:iso(w.date),type:w.kind==='long'?'long':QUAL.has(w.kind)?'quality':['race','tune'].includes(w.kind)?'race':'easy'};
-    Object.assign(rec,{miles:+miles.toFixed(2),seconds:secs,hr_avg:hr,hr_max:hm,rpe:shR,notes:$('shNotes').value.trim()});
+    Object.assign(rec,{miles:+miles.toFixed(2),seconds:secs,hr_avg:hr,hr_max:hm,rpe:shR,notes:$('shNotes').value.trim(),elev:$('shElev').value.trim()?elevIn($('shElev').value):(l?l.elev??null:null)});
     await put('log-'+rec.id,rec);$('sheet').close();
     const x=w?miles-w.miles:0;toast(!w?'Run updated':x>=.25?`Saved ${u.d(miles)} - ${u.d(x)} more than planned. Nice!`:x<=-(.1*w.miles+.05)?`Saved ${u.d(miles)} - ${u.d(-x)} short. The plan adjusts if it keeps happening.`:`Saved ${u.d(miles)} - done as planned!`)}
   catch(err){toast("Couldn't save: "+err.message)}});
@@ -1516,7 +1549,7 @@ $('planForm').addEventListener('submit',async e=>{e.preventDefault();
     if(!race&&!start)throw Error('give a race date or a training start date');
     if(!start)start=iso(today);if(!race)race=iso(monday(dnum(start))+7*(D.defW-1)+5);
     if(dnum(race)<=dnum(start))throw Error('race must be after the start');
-    const id=editing||('p'+newId()),plan={name:$('pName').value.trim()||`${D.label} ${fd(dnum(race),{month:'short',year:'numeric'})}`,distance:dist,race_date:race,start_date:start,goal_time:g,
+    const id=editing||('p'+newId()),plan={name:$('pName').value.trim()||`${D.label} ${fd(dnum(race),{month:'short',year:'numeric'})}`,distance:dist,style:$('pStyle').value,race_date:race,start_date:start,goal_time:g,
       current_long:$('pLong').value?+u.toMi($('pLong').value).toFixed(1):D.start,busy_until:$('pBusy').value||null,run_days:pickedDays(),extra_optional:$('pX').value==='1',days:{Q:$('pQ').value,L:$('pL').value}};
     if(plan.run_days.length<3)throw Error('pick at least 3 run days');if(plan.days.Q===plan.days.L)throw Error('the hard workout and long run need different days');
     if(editing&&st.plans[editing]&&st.plans[editing].result)plan.result=st.plans[editing].result;
