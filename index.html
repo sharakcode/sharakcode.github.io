@@ -85,6 +85,7 @@ details.wk[open] summary b{color:var(--mars)}
 <main class="wrap">
 <section id="v-today" class="on">
   <div id="nudge"></div>
+  <div id="nextAdvice"></div>
   <div id="bib"></div>
   <div id="alerts"></div>
   <div class="wkbar"><button class="round" id="prev" aria-label="Previous week">‹</button><div class="t" id="wkT"></div><button class="round" id="next" aria-label="Next week">›</button></div>
@@ -547,9 +548,9 @@ function genPlan(P){
       else add('L','long',w.L,P.distance==='marathon'&&w.L>=15&&w.L<peak&&!w.step?{mp_finish:w.L>=17?3:2}:{})}
     wos.sort((a,b)=>a.date-b.date);weeks.push({no:i+1,mon,sun:mon+6,phase:ph,wos})}
   /* short-plan warnings and recommendations */
-  const tips=[],RDn=RD.all.length,recStart=iso(rm-7*(D.rec-1));
-  if(P.distance==='marathon'&&n0<12)warn.push(`Only ${n0} weeks to race day. Under 12 weeks is too short to train a marathon safely - injury risk climbs and the long run cannot reach ${u.d(D.peak,0)}. Consider a half marathon, a later race, or a 10K first.`);
-  else if(n0<D.rec)warn.push(`Only ${n0} weeks to race day. A ${D.label.toLowerCase()} needs about ${D.rec} weeks for a safe build. Expect a shorter build and a modest goal.`);
+  const tips=[],RDn=RD.all.length,recStart=iso(rm-7*(D.rec-1)),bestRace=iso(monday(Math.max(begin,localToday()))+7*(D.rec-1)+5);
+  if(P.distance==='marathon'&&n0<12)warn.push(`Only ${n0} weeks to race day. Under 12 weeks is too short to train a marathon safely - injury risk climbs and the long run cannot reach ${u.d(D.peak,0)}. Best race date from your start: ${fd(dnum(bestRace),{weekday:'short',month:'short',day:'numeric',year:'numeric'})} (${D.rec} weeks). You can keep your date and train anyway, but expect a much shorter build.`);
+  else if(n0<D.rec)warn.push(`Only ${n0} weeks to race day. A ${D.label.toLowerCase()} needs about ${D.rec} weeks for a safe build. Best race date from your start: ${fd(dnum(bestRace),{weekday:'short',month:'short',day:'numeric',year:'numeric'})} (${D.rec} weeks). You can keep your date and train anyway - expect a shorter build and a modest goal.`);
   const recOK=dnum(recStart)>=localToday(),recTxt=fd(dnum(recStart),{weekday:'short',month:'short',day:'numeric',year:'numeric'});
   if(n0>=D.rec&&n0<D.rec+4&&S<6)tips.push(`Your longest recent run is ${u.d(S,0)}. With ${n0} weeks the build is tight${recOK?` - starting on ${recTxt} would give more room`:''}.`);
   else if(n0<D.rec&&n0>=D.minW)tips.push(recOK?`Recommended start for a ${D.label.toLowerCase()}: ${recTxt} (${D.rec} weeks out). Starting then gives a calmer build.`:`A ${D.label.toLowerCase()} normally needs ${D.rec} weeks, and the recommended start for this race date has already passed. Consider a later race date.`);
@@ -558,7 +559,7 @@ function genPlan(P){
   if(!three&&!novice&&RDn<=3)tips.push('With only 3 run days, the 3 runs + cross-training style (Marathon 3 style) fits better.');
   if(novice&&n0>=D.rec&&S>=6)tips.push('You have enough time and base for the Standard style, which builds more quality work toward the same peak.');
   if(!novice&&!three&&(S<6||n0<D.rec))tips.push('If your base is light (longest recent run under 6 miles) or time is short, the Novice style is the gentler choice.');
-  return{weeks,start,begin:Math.max(begin,start),n,race,peak,warn,tips,D,taperFrom:weeks[Math.max(0,n-1-taperN)].mon}}
+  return{weeks,start,begin:Math.max(begin,start),n,race,peak,warn,tips,bestRace,D,taperFrom:weeks[Math.max(0,n-1-taperN)].mon}}
 const G_peakLow=(pk,D)=>pk<D.peakWarn;
 
 /* ================= coach engine (plan + logs -> adapted plan) ================= */
@@ -1145,6 +1146,30 @@ function rowHTML(w){const d=w.date;return `<div class="row k-${kgrp(w.kind)} s-$
   <div class="more">${esc(C.desc(w))}${w.adj.map(a=>`<div class="adj">Adjusted: ${esc(a)}</div>`).join('')}${w.log?`<div style="margin-top:6px"><b>Logged:</b> ${esc(logTxt(w.log))}</div>`:''}${w.skip?`<div class="hint">Skipped: ${esc(w.skip)}</div>`:''}${actions(w)}</div></div>`}
 const matched=()=>{const m={};C.all().forEach(w=>{if(w.log)m[w.log.id]=w});return m};
 
+/* coach's call for the next run: reads the last 2 weeks of runs, your notes and the plan, and gives one recommendation */
+function nextRun(C,st){
+  const t=C.today,runs=st.logs.filter(l=>l.type!=='cross'&&dnum(l.date)<=t).sort((a,b)=>a.date<b.date?-1:1);
+  const r14=runs.filter(l=>dnum(l.date)>=t-13),mi14=r14.reduce((a,l)=>a+(+l.miles||0),0),longest14=Math.max(0,...r14.map(l=>+l.miles||0));
+  const mx=+st.prefs.hr_max||185,m=C.metrics||{},last=runs.at(-1),nextW=C.all().find(w=>['today','upcoming'].includes(w.status));
+  if(!nextW)return null;
+  const lines=[r14.length?`Last 14 days: ${u.d(mi14)} in ${r14.length} run${r14.length>1?'s':''}, longest ${u.d(longest14)}.`:'No runs logged in the last 14 days.'];
+  if(last){const ago=t-dnum(last.date);lines.push(`Last run (${ago===0?'today':ago===1?'yesterday':ago+' days ago'}): ${u.d(last.miles)}${last.seconds?' at '+u.p(last.seconds/last.miles):''}${last.hr_avg?', average '+last.hr_avg+' bpm':''}${last.rpe?', effort '+last.rpe+'/10':''}.`)}
+  if(m.compliance!=null)lines.push(`Plan completed over the last 2 weeks: ${R(m.compliance*100)}%.`);
+  const why=[];let level='go';
+  if(m.inj){level='rest';why.push(`you mentioned ${m.inj.part||'pain'}`)}
+  if(m.ill){level='rest';why.push('you were unwell recently')}
+  if(level!=='rest'){
+    if(m.rhr&&m.rhr.d>=7){level='easy';why.push(`resting HR is ${m.rhr.d} bpm above normal`)}
+    if(m.hard){level='easy';why.push('recent easy runs felt very hard')}
+    if(m.tired>=2){level='easy';why.push('you reported tiredness or poor sleep this week')}
+    if(m.hrHigh){level='easy';why.push(`easy runs have been above ${m.hrHigh.cap} bpm`)}
+    if(m.compliance!=null&&m.compliance<.7)why.push('you are behind on planned miles, so do not add catch-up miles');
+  }
+  let head,body;
+  if(level==='rest'){head='Rest today';body=`Take the day off, or walk. Go back to the plan once the ${m.inj?'pain':'illness'} has settled. If it hurts while you run, see a physio.`}
+  else if(level==='easy'){head='Keep the next run easy';body=`Run about ${u.d(Math.min(nextW.miles,Math.max(3,nextW.miles*.75)))} at easy pace ${C.ps('E')}, heart rate under ${R(.78*mx)} bpm. Skip any hard session this week.`}
+  else{head=`Next: ${C.title(nextW)}`;body=C.desc(nextW)}
+  return{head,body,why,lines,when:fd(nextW.date,{weekday:'long',month:'short',day:'numeric'})+(nextW.date===t?' (today)':'')}}
 function render(){
   UNIT=st.prefs.unit==='km'?'km':'mi';P=activePlan();
   try{C=buildCoach(st,P,localToday())}catch(e){syncEl.textContent='Plan problem: '+e.message;return}
@@ -1156,6 +1181,7 @@ function render(){
   $('bib').innerHTML=`<div class="bib"><div class="when">${isT?'TODAY':'NEXT UP'} · ${fd(nx.date,{weekday:'long',month:'short',day:'numeric'})}</div>
    <div class="dist num">${u.v(nx.miles).toFixed(1)}<small> ${UNIT}</small></div><div class="what cd">${esc(C.title(nx))}${nx.optional?' (optional)':''}</div>
    <div class="pace">${esc(C.pace(nx))}</div><p class="desc">${esc(C.desc(nx))}</p>${nx.adj.map(a=>`<div class="adj">Adjusted: ${esc(a)}</div>`).join('')}${actions(nx).replace('btn sm pri','btn pri grow').replace(/btn sm"/g,'btn"')}</div>`;
+  const na=nextRun(C,st);$('nextAdvice').innerHTML=na?`<div class="box" style="margin:0 0 12px"><div class="hint">Coach's call · ${esc(na.when)}</div><b style="font-size:17px">${esc(na.head)}</b><p style="margin:6px 0">${esc(na.body)}</p>${na.why.length?`<div class="adj">Because ${esc(na.why.join('; '))}.</div>`:''}<ul class="notes" style="margin-top:8px">${na.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:'';
   const ng=nudge();$('nudge').innerHTML=ng?`<div class="nudge"><b>${esc(ng[0])}</b>${esc(ng[1])}</div>`:'';
   $('alerts').innerHTML=C.alerts.slice(0,3).map(a=>`<div class="alert"><div><b>Coach</b>${esc(a)}</div></div>`).join('');
   renderNotes();
@@ -1332,7 +1358,12 @@ function draftPlan(){const dist=$('pDist').value,D=DIST[dist],today=localToday()
   return{distance:dist,race_date:race,start_date:start,goal_time:$('pGoal').value.trim()||'4:30:00',current_long:$('pLong').value?+u.toMi($('pLong').value).toFixed(1):D.start,busy_until:$('pBusy').value||null,style:$('pStyle').value,run_days:pickedDays(),days:{Q:$('pQ').value,L:$('pL').value}}}
 function planAdvice(){const box=$('pAdvice');if(!box)return;const d=draftPlan();
   if(!d){box.innerHTML='';return}if(d.error){box.innerHTML=`<div class="warnbox">${esc(d.error)}</div>`;return}
-  try{const g=genPlan(d);box.innerHTML=g.warn.map(w=>`<div class="warnbox">${esc(w)}</div>`).join('')+g.tips.map(t=>`<div class="hint" style="margin:0 0 6px">Tip: ${esc(t)}</div>`).join('')+`<div class="hint">Preview: ${g.n} weeks, peak long run ${u.d(g.peak,0)}.</div>`}catch(e){box.innerHTML=''}}
+  try{const g=genPlan(d),bd=fd(dnum(g.bestRace),{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+    box.innerHTML=g.warn.map(w=>`<div class="warnbox">${esc(w)}</div>`).join('')+g.tips.map(t=>`<div class="hint" style="margin:0 0 6px">Tip: ${esc(t)}</div>`).join('')+
+      `<div class="hint">Preview: ${g.n} weeks, peak long run ${u.d(g.peak,0)}.</div>`+
+      (g.n<g.D.rec?`<button class="btn sm" type="button" id="pUseRec" style="margin-top:6px">Use best race date: ${esc(bd)}</button>`:'');
+    const ub=box.querySelector('#pUseRec');if(ub)ub.onclick=()=>{$('pRace').value=g.bestRace;planAdvice()}}
+  catch(e){box.innerHTML=''}}
 $('planForm').addEventListener('input',planAdvice);$('planForm').addEventListener('click',()=>setTimeout(planAdvice,0));
 function syncDaySelects(L,Q){const ds=pickedDays();L=L||$('pL').value;Q=Q||$('pQ').value;
   document.querySelectorAll('#pDays button').forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('on')));
